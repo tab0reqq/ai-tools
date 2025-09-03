@@ -206,14 +206,64 @@ class TerminalQRGenerator:
 
 # Convenience functions for easy integration
 def show_support_qr(format_type: Literal["blocks", "compact", "full"] = "blocks") -> None:
-    """Show support QR code - convenient function for imports"""
-    generator = TerminalQRGenerator()
-    generator.show_quick_support_qr(format_type)
+    """Show support QR code - convenient function for imports with fallback"""
+    try:
+        generator = TerminalQRGenerator()
+        generator.show_quick_support_qr(format_type)
+    except Exception:
+        # Fallback to simple text display if QR generation fails
+        from rich.console import Console
+        from rich.panel import Panel
+        from rich import box
+        
+        console = Console()
+        content = f"""[bold yellow]☕ Support This Project![/bold yellow]
+
+[white]Help keep this tool free and awesome![/white]
+
+[red]QR Code display failed[/red]
+[yellow]Please visit manually:[/yellow]
+
+[cyan]🌐 buycoffee.to/ai-tools[/cyan]
+
+[dim]Thank you for your support![/dim]"""
+        
+        panel = Panel(
+            content,
+            title="[bold]📱 Quick Support[/bold]",
+            title_align="center",
+            box=box.ROUNDED,
+            style="yellow"
+        )
+        
+        console.print(panel, justify="center")
 
 def create_support_panel(format_type: Literal["blocks", "compact", "full"] = "compact") -> Panel:
-    """Create support QR panel - convenient function for imports"""
-    generator = TerminalQRGenerator()
-    return generator.create_support_qr_panel(format_type)
+    """Create support QR panel - convenient function for imports with fallback"""
+    try:
+        generator = TerminalQRGenerator()
+        return generator.create_support_qr_panel(format_type)
+    except Exception:
+        # Fallback to text-only panel if QR generation fails
+        content = f"""[bold yellow]☕ Support This Project![/bold yellow]
+
+[white]Help keep this tool free and awesome![/white]
+
+[red]QR Code display failed[/red]
+[yellow]Please visit manually:[/yellow]
+
+[cyan]🌐 buycoffee.to/ai-tools[/cyan]
+
+[dim]Thank you for your support![/dim]"""
+        
+        return Panel(
+            content,
+            title="[bold]📱 Quick Donation[/bold]",
+            title_align="center",
+            box=box.ROUNDED,
+            style="yellow",
+            width=60
+        )
 
 def generate_qr_for_url(url: str, format_type: Literal["blocks", "compact", "full"] = "blocks") -> str:
     """Generate QR code ASCII for any URL - convenient function"""

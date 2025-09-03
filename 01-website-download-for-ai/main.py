@@ -18,6 +18,7 @@ License: MIT
 
 import os
 import sys
+import json
 from pathlib import Path
 from urllib.parse import urlparse
 
@@ -30,10 +31,11 @@ from colorama import init
 from website_downloader import WebsiteDownloader
 from file_browser import FileBrowser
 from system_analyzer import SystemAnalyzer
+from ai_consolidator import AIConsolidator
 
 # Try to import QR code generator
 try:
-    from qr_generator import TerminalQRGenerator, show_support_qr
+    from qr_generator import TerminalQRGenerator, show_support_qr, create_support_panel
     HAS_QR_SUPPORT = True
 except ImportError:
     HAS_QR_SUPPORT = False
@@ -57,6 +59,7 @@ class WebsiteDownloaderApp:
         self.downloader = WebsiteDownloader()
         self.file_browser = FileBrowser()
         self.system_analyzer = SystemAnalyzer(self.console)
+        self.ai_consolidator = AIConsolidator()
         
     def clear_screen(self):
         """Clear the terminal screen"""
@@ -66,32 +69,27 @@ class WebsiteDownloaderApp:
         """Display welcome screen with application info"""
         self.clear_screen()
         
-        welcome_text = """[bold cyan]🕷️  Website Downloader[/bold cyan]
+        welcome_text = """[bold cyan]🧠 AI-Ready Website Downloader[/bold cyan]
         
-[white]Download entire websites with smart controls and comprehensive analysis[/white]
+[bold yellow]⭐ The Only Website Downloader That Creates AI-Optimized Files![/bold yellow]
 
-[bold]Core Features:[/bold]
-• 🌐 Complete website downloads (same domain only)
-• 🗺️ Intelligent sitemap detection and parsing
-• 📁 Interactive file browser for easy navigation
-• 🎨 Beautiful terminal interface with progress tracking
+[bold green]🧠 Unique AI Features:[/bold green]
+• [cyan]XML Format[/cyan] - Perfect for Claude & NotebookLM with inline AI commands
+• [cyan]JSON-LD Format[/cyan] - Ideal for Gemini Pro & GPT models with structured data
+• [cyan]Enhanced Markdown[/cyan] - Great for Grok & general AI tools with annotations
+• [yellow]Smart Structure Preservation[/yellow] - Complete website hierarchy maintained
 
-[bold]Smart Controls:[/bold]
-• 🚦 System limits with user options for large sites
-• 📋 CSV export/import for selective downloading
-• ⏱️ User confirmation with cancellation options
-• ⚙️  Configurable settings via .env variables
+[bold]Professional Features:[/bold]
+• 🌐 Complete website downloads with intelligent discovery
+• 🗺️ Auto-detects sitemaps, WordPress, and technology stacks
+• ⚡ Auto-optimized performance based on your system resources
+• 🛡️ Safe deployment with enhanced cleaning and dry-run options
 
-[bold]Advanced Analysis:[/bold]
-• 📊 Technology stack detection (analytics, frameworks, CDNs)
-• 📈 Comprehensive reports for marketers & data scientists
-• ⚡ WordPress detection with theme/plugin analysis
-• 📄 Timestamped session directories for organization
-
-[bold]Output Formats:[/bold]
-1. [cyan]Static HTML[/cyan] - Perfect for offline browsing
-2. [cyan]Markdown Files[/cyan] - Optimized for AI parsing and analysis
-3. [cyan]Analysis Reports[/cyan] - JSON & Markdown summaries
+[bold]AI-Ready Output Formats:[/bold]
+1. [cyan]AI-Optimized Files[/cyan] - Single files ready for any AI model ⭐
+2. [cyan]Static HTML[/cyan] - Perfect for offline browsing  
+3. [cyan]Standard Markdown[/cyan] - Clean text conversion
+4. [cyan]Technology Analysis[/cyan] - Comprehensive website profiling
 
 [bold]Support & Connect:[/bold]
 ☕ Support this project: [link=https://buycoffee.to/ai-tools]buycoffee.to/ai-tools[/link]
@@ -1077,7 +1075,7 @@ class WebsiteDownloaderApp:
             self.console.print(f"[red]❌ Error reading file info: {e}[/red]")
             
     def download_from_csv(self):
-        """Download pages from a CSV file using file browser"""
+        """Download pages from a CSV file using file browser with AI options"""
         self.clear_screen()
         
         self.console.print(Panel(
@@ -1101,25 +1099,194 @@ class WebsiteDownloaderApp:
             self.console.print("[red]❌ Selected file is not a CSV file![/red]")
             self.console.input("[dim]Press Enter to continue...[/dim]")
             return
-            
+        
+        # Load and analyze URLs from CSV
+        urls_to_download = self.downloader.load_urls_from_csv(selected_file)
+        if not urls_to_download:
+            self.console.print("[red]❌ No valid URLs found in CSV file![/red]")
+            self.console.input("[dim]Press Enter to continue...[/dim]")
+            return
+        
+        self.console.print(f"\n[green]✅ Found {len(urls_to_download)} URLs to process[/green]")
+        
+        # Present user with options for CSV processing
+        self.console.print("\n[bold]What would you like to do?[/bold]")
+        self.console.print("   [cyan]1.[/cyan] Download website (full crawl)")
+        self.console.print("   [cyan]2.[/cyan] Download AI-optimized file")
+        self.console.print("   [cyan]3.[/cyan] Cancel")
+        
+        choice = self.console.input("\n[cyan]🎯 Your choice (1-3):[/cyan] ").strip()
+        
         try:
-            # Execute CSV download
-            self.console.print(f"\n[green]✅ Selected CSV file:[/green] {selected_file}")
-            report = self.downloader.crawl_from_csv(selected_file)
-            
-            if 'error' in report:
-                self.console.print(f"[red]❌ Error: {report['error']}[/red]")
+            if choice == "1":
+                # Execute CSV download
+                self.console.print(f"\n[green]✅ Selected CSV file:[/green] {selected_file}")
+                report = self.downloader.crawl_from_csv(selected_file)
+                
+                if 'error' in report:
+                    self.console.print(f"[red]❌ Error: {report['error']}[/red]")
+                else:
+                    # Show summary
+                    self.downloader.show_download_summary(report)
+                    
+            elif choice == "2":
+                # Generate AI-optimized files from ALL CSV URLs
+                self.console.print(f"\n[bold green]Generating AI-optimized file for {len(urls_to_download)} URLs[/bold green]")
+                
+                # Get domain from first URL
+                from urllib.parse import urlparse
+                base_domain = urlparse(urls_to_download[0]).netloc
+                
+                # Create report for full AI generation
+                ai_report = {
+                    'base_domain': base_domain,
+                    'start_url': urls_to_download[0],
+                    'total_pages': len(urls_to_download),
+                    'successful_downloads': 0,
+                    'failed_urls': 0,
+                    'sitemap_urls_found': 0,
+                    'is_wordpress': False,
+                    'wordpress_info': {},
+                    'base_output_dir': self.downloader.create_output_directories(base_domain)[0],
+                    'downloaded_files': []
+                }
+                
+                # Process CSV URLs + expand via link crawling for comprehensive AI optimization! 🚀
+                self.console.print("[cyan]Processing CSV URLs with full crawling expansion for comprehensive AI optimization...[/cyan]")
+                failed_count = 0
+                
+                from rich.progress import Progress, SpinnerColumn, TextColumn, BarColumn
+                from concurrent.futures import ThreadPoolExecutor, as_completed
+                
+                # Track all URLs to visit (will grow as we discover new links!)
+                urls_queue = list(urls_to_download)
+                processed_urls = set()
+                all_discovered_links = set()
+                
+                with Progress(
+                    SpinnerColumn(),
+                    TextColumn("[progress.description]{task.description}"),
+                    BarColumn(),
+                    TextColumn("[progress.percentage]{task.percentage:>3.0f}%"),
+                    console=self.console
+                ) as progress:
+                    # Start with CSV URLs, but this will grow!
+                    task = progress.add_task("🧠 CSV AI optimization with full crawl expansion...", total=len(urls_queue))
+                    
+                    while urls_queue and len(processed_urls) < self.downloader.max_pages:
+                        # Get next batch of URLs to process (respect max_pages limit)
+                        batch_size = min(len(urls_queue), self.downloader.max_pages - len(processed_urls))
+                        current_batch = urls_queue[:batch_size]
+                        urls_queue = urls_queue[batch_size:]  # Remove processed URLs from queue
+                        
+                        if not current_batch:
+                            break
+                        
+                        # Process current batch concurrently
+                        with ThreadPoolExecutor(max_workers=self.downloader.max_concurrent_downloads) as executor:
+                            future_to_url = {
+                                executor.submit(self.downloader._ai_download_page_worker, url, base_domain): url 
+                                for url in current_batch
+                            }
+                            
+                            batch_new_links = set()
+                            
+                            # Process completed downloads as they finish
+                            for future in as_completed(future_to_url):
+                                url = future_to_url[future]
+                                processed_urls.add(url)  # Mark as processed
+                                
+                                try:
+                                    result = future.result()
+                                    
+                                    if result['success']:
+                                        ai_report['downloaded_files'].append({
+                                            'url': result['url'],
+                                            'markdown_path': result['markdown_path'],
+                                            'size': result['size']
+                                        })
+                                        ai_report['successful_downloads'] += 1
+                                        
+                                        # Collect newly discovered links for expansion!
+                                        new_links = result.get('new_links', set())
+                                        batch_new_links.update(new_links)
+                                        all_discovered_links.update(new_links)
+                                    else:
+                                        failed_count += 1
+                                        ai_report['failed_urls'] += 1
+                                        
+                                except Exception as e:
+                                    self.console.print(f"[red]❌ Failed to process {url}: {e}[/red]")
+                                    failed_count += 1
+                                    ai_report['failed_urls'] += 1
+                                
+                                # Update progress
+                                progress.advance(task)
+                            
+                            # Add newly discovered links to queue (if not already processed/queued)
+                            new_urls_to_add = []
+                            for link in batch_new_links:
+                                if (link not in processed_urls and 
+                                    link not in urls_queue and
+                                    len(processed_urls) + len(urls_queue) + len(new_urls_to_add) < self.downloader.max_pages):
+                                    new_urls_to_add.append(link)
+                            
+                            if new_urls_to_add:
+                                urls_queue.extend(new_urls_to_add)
+                                # Update progress total to reflect newly discovered URLs
+                                new_total = progress.tasks[task].total + len(new_urls_to_add)
+                                progress.update(task, total=new_total)
+                                self.console.print(f"[cyan]Discovered {len(new_urls_to_add)} new pages to crawl...[/cyan]")
+                    
+                    # Update final totals
+                    ai_report['total_pages'] = len(processed_urls) 
+                    ai_report['discovered_links_count'] = len(all_discovered_links)
+                
+                # Show comprehensive processing summary
+                self.console.print(f"\n[green]✅ Processed {ai_report['successful_downloads']} URLs successfully[/green]")
+                if failed_count > 0:
+                    self.console.print(f"[yellow]⚠️  Failed to process {failed_count} URLs[/yellow]")
+                
+                # Show crawling expansion results
+                initial_count = len(urls_to_download)  # Original CSV URLs
+                final_count = ai_report['successful_downloads']
+                expansion_count = final_count - initial_count
+                
+                self.console.print(f"[cyan]📊 CSV Crawling Summary:[/cyan]")
+                self.console.print(f"   • Initial URLs (from CSV): {initial_count}")
+                self.console.print(f"   • Additional URLs (link crawling): {expansion_count}")
+                self.console.print(f"   • Total URLs processed: {final_count}")
+                self.console.print(f"   • Total links discovered: {ai_report.get('discovered_links_count', 0)}")
+                
+                if expansion_count > 0:
+                    self.console.print(f"[green]🎉 Link crawling discovered {expansion_count} additional pages beyond your CSV![/green]")
+                else:
+                    self.console.print(f"[yellow]ℹ️  No additional pages found via link crawling[/yellow]")
+                
+                # Generate AI files with proper error handling
+                try:
+                    generated_files = self.ai_consolidator.consolidate_website_content(ai_report)
+                    
+                    if generated_files:
+                        self.console.print(f"\n[green]🎉 AI-optimized files generated successfully![/green]")
+                        for format_type, file_path in generated_files.items():
+                            self.console.print(f"   • [cyan]{format_type.upper()}:[/cyan] {file_path}")
+                    else:
+                        self.console.print(f"\n[yellow]⚠️  No AI files were generated[/yellow]")
+                        
+                except Exception as e:
+                    self.console.print(f"\n[red]❌ AI file generation failed: {e}[/red]")
+                    generated_files = {}
+                
+                # Wait for user interaction before returning to main menu
+                self.console.input("\n[dim]Press Enter to continue...[/dim]")
+                    
+            elif choice == "3":
+                self.console.print("[yellow]⚠️  CSV processing cancelled[/yellow]")
+                return
             else:
-                # Show summary
-                self.downloader.show_download_summary(report)
-                
-                # Ask if user wants to browse the downloaded files
-                browse = self.console.input(
-                    "\n[cyan]🎯 Would you like to browse the downloaded files? (y/n):[/cyan] "
-                ).strip().lower()
-                
-                if browse in ['y', 'yes', '']:
-                    self.browse_downloaded_files()
+                self.console.print("[red]❌ Invalid choice. Operation cancelled.[/red]")
+                return
                     
         except KeyboardInterrupt:
             self.console.print("\n[yellow]⚠️  Download cancelled by user[/yellow]")
@@ -1133,9 +1300,8 @@ class WebsiteDownloaderApp:
                 except Exception:
                     pass
             
-            self.console.input("[dim]Press Enter to continue...[/dim]")
         except Exception as e:
-            self.console.print(f"\n[red]❌ Download failed: {e}[/red]")
+            self.console.print(f"\n[red]❌ Operation failed: {e}[/red]")
             
             # Show QR code during CSV error pause
             if HAS_QR_SUPPORT:
@@ -1145,8 +1311,9 @@ class WebsiteDownloaderApp:
                     self.console.print()
                 except Exception:
                     pass
-            
-            self.console.input("[dim]Press Enter to continue...[/dim]")
+        
+        self.console.input("\n[dim]Press Enter to continue...[/dim]")
+
             
     def run_download(self, url: str):
         """Execute the website download process"""
@@ -1228,17 +1395,45 @@ class WebsiteDownloaderApp:
             elif choice in ["5", "q", "quit", "exit"]:
                 self.clear_screen()
                 
-                # Clean text-only exit message
-                self.console.print(Panel(
-                    "[bold cyan]👋 Thank you for using Website Downloader![/bold cyan]\n\n"
-                    "[white]Your downloaded content is saved in:[/white]\n"
-                    f"• [cyan]Downloads:[/cyan] output/\n\n"
-                    "[bold yellow]☕ Love this tool? Support the developer:[/bold yellow]\n"
-                    "[cyan]🌐 https://buycoffee.to/ai-tools[/cyan]\n\n"
-                    "[dim]Have a great day![/dim]",
-                    box=box.ROUNDED,
-                    style="green"
-                ))
+                # Clean exit message like initialization screen
+                exit_text = """[bold cyan]👋 Thank you for using Website Downloader![/bold cyan]
+
+[white]Your downloaded content is saved in:[/white]
+• [cyan]Downloads:[/cyan] output/
+
+[bold green]✨ This tool now creates AI-optimized files for:[/bold green]
+• [cyan]NotebookLM[/cyan] (XML format)
+• [cyan]Claude[/cyan] (XML with inline commands)  
+• [cyan]Gemini Pro[/cyan] (JSON-LD structured data)
+• [cyan]GPT models[/cyan] (JSON-LD format)
+• [cyan]Grok[/cyan] (Enhanced Markdown)
+
+[bold yellow]☕ Love this tool? Support the developer:[/bold yellow]
+[cyan]🌐 https://buycoffee.to/ai-tools[/cyan]
+
+[dim]Your support helps develop more AI integrations! ❤️[/dim]
+[dim]Press Enter to continue...[/dim]"""
+
+                panel = Panel(
+                    exit_text,
+                    box=box.DOUBLE,
+                    expand=False,
+                    style="green",
+                    title="[bold]🕷️ AI-Ready Website Downloader[/bold]"
+                )
+                
+                self.console.print(panel, justify="center")
+                self.console.input()
+                
+                # Show QR code support screen as a separate step (like initialization)
+                if HAS_QR_SUPPORT:
+                    try:
+                        self.clear_screen()
+                        show_support_qr("compact")
+                        self.console.input()
+                    except Exception:
+                        pass  # Silently fail if QR generation fails
+                        
                 break
             else:
                 self.console.print("[red]❌ Invalid choice. Please select 1-5.[/red]")

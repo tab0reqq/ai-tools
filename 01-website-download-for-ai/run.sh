@@ -178,37 +178,66 @@ show_help() {
     echo "  -h, --help     Show this help message"
     echo "  -s, --setup    Setup environment only (don't run)"
     echo "  -c, --clean    Clean ALL data for GitHub deployment (removes user data, logs, .env, output/, CSV files, etc.)"
+    echo "  --dry-run      Show what would be deleted without actually deleting (use with --clean)"
     echo "  -r, --run      Run application (default)"
     echo ""
     echo "Examples:"
     echo "  $0              # Setup and run application"
     echo "  $0 --setup      # Setup environment only"
     echo "  $0 --clean      # Clean for GitHub deployment (removes ALL user data)"
+    echo "  $0 --clean --dry-run  # Preview what would be deleted (safe)"
     echo ""
 }
 
 # Function to clean installation and prepare for deployment
 clean_install() {
-    print_header "🧹 Cleaning for GitHub Deployment"
-    print_status "Removing all user data, credentials, and temporary files..."
+    local DRY_RUN=$1
+    
+    if [ "$DRY_RUN" = "true" ]; then
+        print_header "🔍 DRY RUN - Showing what would be cleaned"
+        print_status "No files will actually be deleted - this is a preview only"
+    else
+        print_header "🧹 Cleaning for GitHub Deployment"
+        print_status "Removing all user data, credentials, and temporary files..."
+    fi
+    
+    # Function to safely remove with dry-run support
+    safe_remove() {
+        local target=$1
+        local description=$2
+        
+        if [ "$DRY_RUN" = "true" ]; then
+            if [ -e "$target" ] || [ -d "$target" ]; then
+                print_status "[DRY RUN] Would remove: $target ($description)"
+            fi
+        else
+            if [ -e "$target" ] || [ -d "$target" ]; then
+                rm -rf "$target"
+                print_success "$description removed"
+            fi
+        fi
+    }
+    
+    # Explicitly preserve source code files
+    if [ "$DRY_RUN" = "false" ]; then
+        print_status "🛡️  Protected source files (will NOT be deleted):"
+        print_status "   ✅ ai_consolidator.py (new AI module)"
+        print_status "   ✅ ai_formats/ (new AI format handlers)"
+        print_status "   ✅ main.py, website_downloader.py (core application)"
+        print_status "   ✅ *.py files (all source code)"
+        echo ""
+    fi
     
     # Remove virtual environment
-    if [ -d "$VENV_DIR" ]; then
-        rm -rf "$VENV_DIR"
-        print_success "Virtual environment removed"
-    fi
+    safe_remove "$VENV_DIR" "Virtual environment"
     
     # Remove environment files (credentials/secrets) - CRITICAL for security
-    if [ -f ".env" ]; then
-        rm -f ".env"
-        print_success "Environment file (.env) removed - SECRETS CLEANED"
-    fi
+    safe_remove ".env" "Environment file (.env) - SECRETS CLEANED"
     
     # Remove any backup or alternative env files
-    rm -f .env.* env.local env.production env.development .environment
-    if ls .env.* env.local env.production env.development .environment 1> /dev/null 2>&1; then
-        print_success "Additional environment files removed"
-    fi
+    for env_file in .env.* env.local env.production env.development .environment; do
+        safe_remove "$env_file" "Additional environment file ($env_file)"
+    done
     
     # Remove user-specific data files and reports
     rm -f download_report_*.json comprehensive_summary.json comprehensive_summary.md
@@ -317,6 +346,7 @@ main() {
     # Parse command line arguments
     SETUP_ONLY=false
     CLEAN_INSTALL=false
+    DRY_RUN=false
     
     while [[ $# -gt 0 ]]; do
         case $1 in
@@ -330,6 +360,10 @@ main() {
                 ;;
             -c|--clean)
                 CLEAN_INSTALL=true
+                shift
+                ;;
+            --dry-run)
+                DRY_RUN=true
                 shift
                 ;;
             -r|--run)
@@ -346,8 +380,20 @@ main() {
     
     # Clean install if requested (exit after cleaning for deployment)
     if [ "$CLEAN_INSTALL" = true ]; then
-        clean_install
+        # Validate dry-run with clean combination
+        if [ "$DRY_RUN" = true ] && [ "$CLEAN_INSTALL" = true ]; then
+            clean_install "true"
+        elif [ "$CLEAN_INSTALL" = true ]; then
+            clean_install "false"
+        fi
         exit 0
+    fi
+    
+    # If dry-run was specified without --clean, show error
+    if [ "$DRY_RUN" = true ] && [ "$CLEAN_INSTALL" = false ]; then
+        print_error "--dry-run can only be used with --clean"
+        show_help
+        exit 1
     fi
     
     # Setup steps

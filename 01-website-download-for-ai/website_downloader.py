@@ -659,6 +659,43 @@ class WebsiteDownloader:
         finally:
             # Respect rate limiting
             time.sleep(self.request_delay)
+    
+    def _ai_download_page_worker(self, url: str, base_domain: str) -> Dict:
+        """Worker function for concurrent AI-optimized downloads (markdown only)"""
+        try:
+            # Download page
+            result = self.download_page(url)
+            if not result:
+                self._update_download_stats(failed=True)
+                return {'url': url, 'success': False, 'error': 'Download failed'}
+            
+            content, content_type = result
+            content_size = len(content)
+            
+            # For AI processing, we only need the markdown file (no static HTML needed)
+            markdown_path = self.save_markdown_file(url, content, base_domain)
+            
+            # Update stats
+            self._update_download_stats(completed=True, bytes_downloaded=content_size)
+            
+            # IMPORTANT: Extract new links for crawling expansion (just like regular download!)
+            new_links = self.extract_links(content, url)
+            
+            return {
+                'url': url,
+                'success': True,
+                'markdown_path': markdown_path,
+                'size': content_size,
+                'new_links': new_links  # Now includes discovered links for expansion!
+            }
+            
+        except Exception as e:
+            self.logger.error(f"AI worker error for {url}: {e}")
+            self._update_download_stats(failed=True)
+            return {'url': url, 'success': False, 'error': str(e)}
+        finally:
+            # Respect rate limiting (same as regular downloads)
+            time.sleep(self.request_delay)
         
     def setup_session_logging(self, base_output_dir: str):
         """Setup session-specific logging with file handler in the output directory"""
@@ -793,8 +830,37 @@ downloaded: {time.strftime('%Y-%m-%d %H:%M:%S')}
                 f.write(full_content)
                 
         except Exception as e:
-            self.logger.error(f"Error converting {url} to markdown: {e}")
-            return ""
+            # Log detailed error for debugging but create a safe fallback
+            self.logger.warning(f"HTML parsing issue for {url}: {e}")
+            
+            # Try to create a basic markdown file with just the raw content
+            try:
+                basic_content = f"# Content from {url}\n\n*Note: HTML parsing encountered issues, showing raw content*\n\n"
+                if content:
+                    # Simple text extraction as fallback
+                    soup = BeautifulSoup(content, 'html.parser')
+                    text_content = soup.get_text(separator='\n', strip=True)
+                    basic_content += text_content[:5000] + "..." if len(text_content) > 5000 else text_content
+                
+                metadata = f"""---
+url: {url}
+title: Content from {urlparse(url).netloc}
+domain: {base_domain}
+downloaded: {time.strftime('%Y-%m-%d %H:%M:%S')}
+parsing_issue: true
+---
+
+"""
+                
+                full_content = metadata + basic_content
+                
+                # Save fallback markdown file
+                with open(file_path, 'w', encoding='utf-8') as f:
+                    f.write(full_content)
+                    
+            except Exception as fallback_error:
+                self.logger.error(f"Complete failure processing {url}: {fallback_error}")
+                return ""
             
         return str(file_path)
         
@@ -1281,17 +1347,171 @@ WordPress site: {'Yes' if self.is_wordpress else 'No'}
         # Always present user with options
         self.console.print("\n[bold]What would you like to do?[/bold]")
         self.console.print("   [cyan]1.[/cyan] Download website")
-        self.console.print("   [cyan]2.[/cyan] Export sitemap URLs to CSV (estimated structure)")
-        self.console.print("   [cyan]3.[/cyan] Export sitemap URLs to CSV & start downloading")
-        self.console.print("   [cyan]4.[/cyan] Cancel")
+        self.console.print("   [cyan]2.[/cyan] Download AI-optimized file")
+        self.console.print("   [cyan]3.[/cyan] Export sitemap URLs to CSV (estimated structure)")
+        self.console.print("   [cyan]4.[/cyan] Export sitemap URLs to CSV & start downloading")
+        self.console.print("   [cyan]5.[/cyan] Cancel")
         
-        choice = self.console.input("\n[cyan]🎯 Your choice (1-4):[/cyan] ").strip()
+        choice = self.console.input("\n[cyan]🎯 Your choice (1-5):[/cyan] ").strip()
         
         # Handle user choice
         csv_exported = False
         csv_path = None
         
         if choice == "2":
+            # Generate AI-optimized file only (full website crawl for AI processing)
+            self.console.print(f"\n[bold green]Generating AI-optimized file for {len(urls_to_visit)} pages[/bold green]")
+            
+            # Create report for full AI generation
+            ai_report = {
+                'base_domain': base_domain,
+                'start_url': start_url,
+                'total_pages': len(urls_to_visit),
+                'successful_downloads': 0,
+                'failed_urls': 0,
+                'sitemap_urls_found': len(self.sitemap_urls),
+                'is_wordpress': self.is_wordpress,
+                'wordpress_info': self.wordpress_info,
+                'base_output_dir': self.create_output_directories(base_domain)[0],
+                'downloaded_files': []
+            }
+            
+            # Process ALL discovered URLs + expand via link crawling for AI optimization! 🚀
+            self.show_info("Processing pages with full crawling expansion for comprehensive AI optimization...")
+            failed_count = 0
+            
+            # Track all URLs to visit (will grow as we discover new links!)
+            urls_queue = list(urls_to_visit)
+            processed_urls = set()
+            all_discovered_links = set()
+            
+            with Progress(
+                SpinnerColumn(),
+                TextColumn("[progress.description]{task.description}"),
+                BarColumn(),
+                TextColumn("[progress.percentage]{task.percentage:>3.0f}%"),
+                console=self.console
+            ) as progress:
+                # Start with initial estimate, but this will grow!
+                task = progress.add_task("🧠 AI optimization with full crawl expansion...", total=len(urls_queue))
+                
+                while urls_queue and len(processed_urls) < self.max_pages:
+                    # Get next batch of URLs to process (respect max_pages limit)
+                    batch_size = min(len(urls_queue), self.max_pages - len(processed_urls))
+                    current_batch = urls_queue[:batch_size]
+                    urls_queue = urls_queue[batch_size:]  # Remove processed URLs from queue
+                    
+                    if not current_batch:
+                        break
+                    
+                    # Process current batch concurrently 
+                    with ThreadPoolExecutor(max_workers=self.max_concurrent_downloads) as executor:
+                        future_to_url = {
+                            executor.submit(self._ai_download_page_worker, url, base_domain): url 
+                            for url in current_batch
+                        }
+                        
+                        batch_new_links = set()
+                        
+                        # Process completed downloads as they finish
+                        for future in as_completed(future_to_url):
+                            url = future_to_url[future]
+                            processed_urls.add(url)  # Mark as processed
+                            
+                            try:
+                                result = future.result()
+                                
+                                if result['success']:
+                                    ai_report['downloaded_files'].append({
+                                        'url': result['url'],
+                                        'markdown_path': result['markdown_path'],
+                                        'size': result['size']
+                                    })
+                                    ai_report['successful_downloads'] += 1
+                                    
+                                    # Collect newly discovered links for expansion!
+                                    new_links = result.get('new_links', set())
+                                    batch_new_links.update(new_links)
+                                    all_discovered_links.update(new_links)
+                                else:
+                                    failed_count += 1
+                                    ai_report['failed_urls'] += 1
+                                    
+                            except Exception as e:
+                                self.show_error(f"Failed to process {url}: {e}")
+                                failed_count += 1
+                                ai_report['failed_urls'] += 1
+                            
+                            # Update progress
+                            progress.advance(task)
+                        
+                        # Add newly discovered links to queue (if not already processed/queued)
+                        new_urls_to_add = []
+                        for link in batch_new_links:
+                            if (link not in processed_urls and 
+                                link not in urls_queue and
+                                len(processed_urls) + len(urls_queue) + len(new_urls_to_add) < self.max_pages):
+                                new_urls_to_add.append(link)
+                        
+                        if new_urls_to_add:
+                            urls_queue.extend(new_urls_to_add)
+                            # Update progress total to reflect newly discovered URLs
+                            new_total = progress.tasks[task].total + len(new_urls_to_add)
+                            progress.update(task, total=new_total)
+                            self.show_info(f"Discovered {len(new_urls_to_add)} new pages to crawl...")
+                
+                # Update final totals
+                ai_report['total_pages'] = len(processed_urls)
+                ai_report['discovered_links_count'] = len(all_discovered_links)
+            
+            # Show comprehensive processing summary
+            self.console.print(f"\n[green]✅ Processed {ai_report['successful_downloads']} pages successfully[/green]")
+            if failed_count > 0:
+                self.console.print(f"[yellow]⚠️  Failed to process {failed_count} pages[/yellow]")
+            
+            # Show crawling expansion results
+            initial_count = len(urls_to_visit)  # Original sitemap/discovered URLs
+            final_count = ai_report['successful_downloads'] 
+            expansion_count = final_count - initial_count
+            
+            self.console.print(f"[cyan]📊 Crawling Summary:[/cyan]")
+            self.console.print(f"   • Initial URLs (sitemaps/analysis): {initial_count}")
+            self.console.print(f"   • Additional URLs (link crawling): {expansion_count}")
+            self.console.print(f"   • Total URLs processed: {final_count}")
+            self.console.print(f"   • Total links discovered: {ai_report.get('discovered_links_count', 0)}")
+            
+            if expansion_count > 0:
+                self.console.print(f"[green]🎉 Link crawling discovered {expansion_count} additional pages![/green]")
+            else:
+                self.console.print(f"[yellow]ℹ️  No additional pages found via link crawling[/yellow]")
+            
+            # Generate AI files with proper error handling
+            try:
+                from ai_consolidator import AIConsolidator
+                ai_consolidator = AIConsolidator()
+                generated_files = ai_consolidator.consolidate_website_content(ai_report)
+                
+                if generated_files:
+                    self.show_success("AI-optimized files generated successfully!")
+                    for format_type, file_path in generated_files.items():
+                        self.console.print(f"   • [cyan]{format_type.upper()}:[/cyan] {file_path}")
+                else:
+                    self.show_info("No AI files were generated")
+                    
+            except ImportError as e:
+                self.show_error(f"AI consolidation module not available: {e}")
+                generated_files = {}
+            except Exception as e:
+                self.show_error(f"AI file generation failed: {e}")
+                self.logger.error(f"AI consolidation error: {e}", exc_info=True)
+                generated_files = {}
+            
+            # Wait for user interaction before returning to main menu
+            self.console.input("\n[dim]Press Enter to continue...[/dim]")
+            
+            return {'cancelled': True, 'ai_files_generated': generated_files}
+            
+        elif choice == "3":
             # Generate CSV only (sitemap-based URLs)
             csv_path = self.export_urls_to_csv(urls_to_visit, base_domain)
             self.show_success(f"Sitemap-based URLs exported to: {csv_path}")
@@ -1301,7 +1521,7 @@ WordPress site: {'Yes' if self.is_wordpress else 'No'}
             self.pause_for_user()
             return {'cancelled': True, 'csv_exported': csv_path}
             
-        elif choice == "3":
+        elif choice == "4":
             # Generate CSV (sitemap-based) and download
             csv_path = self.export_urls_to_csv(urls_to_visit, base_domain)
             self.show_success(f"Sitemap-based URLs exported to: {csv_path}")
@@ -1309,7 +1529,7 @@ WordPress site: {'Yes' if self.is_wordpress else 'No'}
             csv_exported = True
             # Continue to download
             
-        elif choice == "4":
+        elif choice == "5":
             self.show_info("Download cancelled by user")
             return {'cancelled': True}
             
@@ -1515,14 +1735,49 @@ WordPress site: {'Yes' if self.is_wordpress else 'No'}
         else:
             self.show_success("All pages downloaded successfully!")
         
-        # Offer to export complete URL structure
+        # Offer additional options
         if report.get('downloaded_files'):
             self.console.print("\n[bold]Additional Options:[/bold]")
-            export_choice = self.console.input(
-                "[cyan]🎯 Export complete URL structure to CSV? (y/n):[/cyan] "
-            ).strip().lower()
+            self.console.print("   [cyan]1.[/cyan] Generate AI-optimized single file")
+            self.console.print("   [cyan]2.[/cyan] Export complete URL structure to CSV")
+            self.console.print("   [cyan]3.[/cyan] Skip additional options")
             
-            if export_choice in ['y', 'yes', '']:
+            choice = self.console.input("\n[cyan]🎯 Your choice (1-3):[/cyan] ").strip()
+            
+            if choice == "1":
+                # Generate AI-optimized files with proper error handling
+                try:
+                    from ai_consolidator import AIConsolidator
+                    ai_consolidator = AIConsolidator()
+                    generated_files = ai_consolidator.consolidate_website_content(report)
+                    
+                    if generated_files:
+                        self.console.print(f"\n[green]✅ AI-optimized files generated successfully![/green]")
+                    else:
+                        self.console.print(f"\n[yellow]⚠️  No AI files were generated[/yellow]")
+                        
+                except ImportError as e:
+                    self.show_error(f"AI consolidation module not available: {e}")
+                    generated_files = {}
+                except Exception as e:
+                    self.show_error(f"AI file generation failed: {e}")
+                    self.logger.error(f"AI consolidation error: {e}", exc_info=True)
+                    generated_files = {}
+                    
+                # Ask about CSV export after AI files (regardless of success)
+                if generated_files:  # Only ask if AI files were generated successfully
+                    csv_choice = self.console.input(
+                        "\n[cyan]🎯 Also export URL structure to CSV? (y/n):[/cyan] "
+                    ).strip().lower()
+                    
+                    if csv_choice in ['y', 'yes']:
+                        csv_path = self.export_complete_url_structure(
+                            report['base_domain'], 
+                            report['downloaded_files']
+                        )
+                        self.show_success(f"URL structure exported to: {csv_path}")
+                        
+            elif choice == "2":
                 csv_path = self.export_complete_url_structure(
                     report['base_domain'], 
                     report['downloaded_files']
