@@ -22,18 +22,30 @@ from pathlib import Path
 from urllib.parse import urljoin, urlparse, unquote
 from typing import Set, List, Dict, Optional, Tuple
 import logging
+from concurrent.futures import ThreadPoolExecutor, as_completed
+import threading
 
 import requests
 from bs4 import BeautifulSoup
 import html2text
 from rich.console import Console
-from rich.progress import Progress, TaskID
+from rich.progress import Progress, TaskID, SpinnerColumn, TextColumn, BarColumn, DownloadColumn, TransferSpeedColumn, TimeRemainingColumn
 from rich.panel import Panel
 from rich.table import Table
+from rich.layout import Layout
+from rich.live import Live
 from rich import box
 from colorama import init, Fore, Back, Style
 from pathvalidate import sanitize_filename
 from dotenv import load_dotenv
+import psutil
+
+# Try to import QR code generator
+try:
+    from qr_generator import TerminalQRGenerator, create_support_panel
+    HAS_QR_SUPPORT = True
+except ImportError:
+    HAS_QR_SUPPORT = False
 
 # Initialize colorama for cross-platform color support
 init()
@@ -52,6 +64,7 @@ class WebsiteDownloader:
         self.failed_urls: Set[str] = set()
         self.downloaded_files: List[Dict] = []
         self.sitemap_urls: Set[str] = set()
+        self.crawled_urls: Set[str] = set()  # Track URLs discovered through crawling
         self.is_wordpress: bool = False
         self.wordpress_info: Dict = {}
         
@@ -81,6 +94,17 @@ class WebsiteDownloader:
         self.logger = logging.getLogger(__name__)
         self.logger.setLevel(logging.INFO)
         
+        # Concurrency settings (after logger is initialized)
+        self.max_concurrent_downloads = self._get_concurrent_workers()
+        self.download_stats = {
+            'completed': 0,
+            'failed': 0,
+            'active_workers': 0,
+            'total_bytes': 0,
+            'start_time': None
+        }
+        self._stats_lock = threading.Lock()
+        
         # Add console handler for immediate feedback
         if not self.logger.handlers:
             console_handler = logging.StreamHandler()
@@ -97,6 +121,172 @@ class WebsiteDownloader:
         self.html2text.body_width = 0  # Don't wrap lines
         self.html2text.unicode_snob = True
         
+    def _get_concurrent_workers(self) -> int:
+        """Calculate optimal number of concurrent workers using best practices"""
+        env_value = os.getenv('MAX_CONCURRENT_DOWNLOADS', 'auto').strip().lower()
+        
+        if env_value == 'auto':
+            return self._calculate_optimal_workers()
+        
+        try:
+            # Manual override from environment
+            manual_workers = int(env_value)
+            return max(1, min(manual_workers, 50))  # Safety bounds
+        except ValueError:
+            self.logger.warning(f"Invalid MAX_CONCURRENT_DOWNLOADS value: {env_value}, using auto")
+            return self._calculate_optimal_workers()
+    
+    def _calculate_optimal_workers(self) -> int:
+        """Calculate optimal workers using comprehensive system analysis"""
+        try:
+            # 1. Get system information
+            logical_cores = psutil.cpu_count(logical=True) or os.cpu_count() or 4
+            physical_cores = psutil.cpu_count(logical=False) or logical_cores // 2 or 2
+            
+            # 2. Check available memory
+            memory = psutil.virtual_memory()
+            available_memory_gb = memory.available / (1024**3)
+            
+            # 3. Check current system load
+            cpu_percent = psutil.cpu_percent(interval=1)  # 1-second sample
+            
+            # 4. Platform-specific considerations
+            platform_multiplier = self._get_platform_multiplier()
+            
+            # 5. I/O-bound task calculation (web downloads are highly I/O-bound)
+            # Formula: (2 * cores) + 1 for I/O-bound tasks, but with constraints
+            base_workers = min((2 * physical_cores) + 1, logical_cores)
+            
+            # 6. Memory constraint (assume ~50MB per worker for our use case)
+            memory_limit = max(2, int(available_memory_gb * 1024 / 50))  # 50MB per worker
+            
+            # 7. System load adjustment
+            load_factor = self._calculate_load_factor(cpu_percent)
+            
+            # 8. Apply all constraints
+            optimal_workers = int(base_workers * platform_multiplier * load_factor)
+            optimal_workers = min(optimal_workers, memory_limit)
+            
+            # 9. Final safety bounds
+            optimal_workers = max(2, min(optimal_workers, 16))  # 2-16 range
+            
+            # 10. Log the decision for transparency
+            self.logger.info(f"Worker calculation: cores={physical_cores}, memory={available_memory_gb:.1f}GB, "
+                           f"cpu_load={cpu_percent:.1f}%, platform={sys.platform}, workers={optimal_workers}")
+            
+            return optimal_workers
+            
+        except Exception as e:
+            self.logger.warning(f"Error calculating optimal workers: {e}, using safe default")
+            return 4  # Conservative fallback
+    
+    def _get_platform_multiplier(self) -> float:
+        """Get platform-specific multiplier for worker calculation"""
+        platform = sys.platform.lower()
+        
+        if platform.startswith('win'):
+            # Windows has higher context switching overhead
+            return 0.8
+        elif platform.startswith('darwin'):
+            # macOS generally handles concurrency well
+            return 1.0
+        elif platform.startswith('linux'):
+            # Linux typically handles high concurrency best
+            return 1.1
+        else:
+            # Unknown platform, be conservative
+            return 0.8
+    
+    def _calculate_load_factor(self, cpu_percent: float) -> float:
+        """Calculate load factor based on current CPU usage"""
+        if cpu_percent < 20:
+            # System is idle, can handle more workers
+            return 1.2
+        elif cpu_percent < 50:
+            # Normal load, standard worker count
+            return 1.0
+        elif cpu_percent < 80:
+            # High load, reduce workers
+            return 0.7
+        else:
+            # System under stress, minimal workers
+            return 0.5
+    
+    def _create_support_panel(self) -> Panel:
+        """Create beautiful support panel for display during downloads"""
+        # Use text-only panel during downloads for better readability
+        support_text = """[bold yellow]☕ Support This Project![/bold yellow]
+
+[white]Help keep this tool free and awesome![/white]
+[cyan]🌐 Support: [link=https://buycoffee.to/ai-tools]buycoffee.to/ai-tools[/link][/cyan]
+
+[dim]Your support helps maintain and improve this tool ❤️[/dim]"""
+        
+        return Panel(
+            support_text,
+            box=box.ROUNDED,
+            style="yellow",
+            title="[bold]💝 Show Some Love[/bold]",
+            title_align="center",
+            width=60
+        )
+    
+    def _reset_download_stats(self):
+        """Reset download stats for a new download session"""
+        with self._stats_lock:
+            self.download_stats = {
+                'completed': 0,
+                'failed': 0,
+                'active_workers': 0,
+                'total_bytes': 0,
+                'start_time': None
+            }
+            
+    def _update_download_stats(self, completed: bool = False, failed: bool = False, bytes_downloaded: int = 0):
+        """Thread-safe update of download statistics"""
+        with self._stats_lock:
+            if completed:
+                self.download_stats['completed'] += 1
+            if failed:
+                self.download_stats['failed'] += 1
+            self.download_stats['total_bytes'] += bytes_downloaded
+    
+    def _create_stats_table(self) -> Table:
+        """Create beautiful statistics table"""
+        table = Table(box=box.MINIMAL, show_header=False, expand=True)
+        table.add_column("Metric", style="cyan", width=20)
+        table.add_column("Value", style="white", width=25)
+        
+        # Calculate download speed
+        elapsed = time.time() - (self.download_stats['start_time'] or time.time())
+        speed = self.download_stats['total_bytes'] / max(elapsed, 1)
+        
+        table.add_row("🔥 Workers", f"{self.max_concurrent_downloads}")
+        table.add_row("✅ Completed", f"{self.download_stats['completed']}")
+        table.add_row("❌ Failed", f"{self.download_stats['failed']}")
+        table.add_row("📊 Speed", f"{self._format_speed(speed)}")
+        table.add_row("💾 Downloaded", f"{self._format_bytes(self.download_stats['total_bytes'])}")
+        
+        return table
+    
+    def _format_speed(self, bytes_per_second: float) -> str:
+        """Format download speed in human readable format"""
+        if bytes_per_second < 1024:
+            return f"{bytes_per_second:.1f} B/s"
+        elif bytes_per_second < 1024 * 1024:
+            return f"{bytes_per_second / 1024:.1f} KB/s"
+        else:
+            return f"{bytes_per_second / (1024 * 1024):.1f} MB/s"
+    
+    def _format_bytes(self, bytes_size: int) -> str:
+        """Format bytes in human readable format"""
+        if bytes_size < 1024:
+            return f"{bytes_size} B"
+        elif bytes_size < 1024 * 1024:
+            return f"{bytes_size / 1024:.1f} KB"
+        else:
+            return f"{bytes_size / (1024 * 1024):.1f} MB"
+        
     def clear_screen(self):
         """Clear the terminal screen"""
         os.system('cls' if os.name == 'nt' else 'clear')
@@ -110,7 +300,7 @@ class WebsiteDownloader:
         
         panel = Panel(
             header_content,
-            box=box.DOUBLE,
+            box=box.ROUNDED,
             expand=False,
             style="cyan"
         )
@@ -133,8 +323,17 @@ class WebsiteDownloader:
         """Get user input with styled prompt"""
         return self.console.input(f"[cyan]🎯 {message}:[/cyan] ")
         
-    def pause_for_user(self):
-        """Pause execution and wait for user input"""
+    def pause_for_user(self, show_qr: bool = True):
+        """Pause execution and wait for user input with optional QR code support"""
+        if show_qr and HAS_QR_SUPPORT:
+            try:
+                # Show QR code during pause moments for better engagement
+                qr_generator = TerminalQRGenerator()
+                qr_generator.show_quick_support_qr("compact")
+                self.console.print()  # Add spacing
+            except Exception as e:
+                self.logger.warning(f"Failed to show QR code during pause: {e}")
+        
         self.console.input("[dim]Press Enter to continue...[/dim]")
         
     def is_same_domain(self, url1: str, url2: str) -> bool:
@@ -419,6 +618,47 @@ class WebsiteDownloader:
                     return None
                     
         return None
+    
+    def _download_page_worker(self, url: str, base_domain: str) -> Dict:
+        """Worker function for concurrent downloads"""
+        try:
+            # Download page
+            result = self.download_page(url)
+            if not result:
+                self._update_download_stats(failed=True)
+                return {'url': url, 'success': False, 'error': 'Download failed'}
+            
+            content, content_type = result
+            content_size = len(content)
+            
+            # Save static file
+            static_path = self.save_static_file(url, content, base_domain)
+            
+            # Save markdown file
+            markdown_path = self.save_markdown_file(url, content, base_domain)
+            
+            # Update stats
+            self._update_download_stats(completed=True, bytes_downloaded=content_size)
+            
+            # Extract new links for further crawling
+            new_links = self.extract_links(content, url)
+            
+            return {
+                'url': url,
+                'success': True,
+                'static_path': static_path,
+                'markdown_path': markdown_path,
+                'size': content_size,
+                'new_links': new_links
+            }
+            
+        except Exception as e:
+            self.logger.error(f"Worker error for {url}: {e}")
+            self._update_download_stats(failed=True)
+            return {'url': url, 'success': False, 'error': str(e)}
+        finally:
+            # Respect rate limiting
+            time.sleep(self.request_delay)
         
     def setup_session_logging(self, base_output_dir: str):
         """Setup session-specific logging with file handler in the output directory"""
@@ -648,6 +888,21 @@ WordPress site: {'Yes' if self.is_wordpress else 'No'}
         
         return str(csv_path)
     
+    def _get_url_source(self, url: str) -> str:
+        """Determine the source of a URL: sitemap, crawl, or both"""
+        in_sitemap = url in self.sitemap_urls
+        in_crawled = url in self.crawled_urls
+        
+        if in_sitemap and in_crawled:
+            return "both"
+        elif in_sitemap:
+            return "sitemap"
+        elif in_crawled:
+            return "crawl"
+        else:
+            # Fallback for edge cases (e.g., start URL, manual additions)
+            return "crawl"
+    
     def export_complete_url_structure(self, base_domain: str, downloaded_files: List[Dict]) -> str:
         """Export complete URL structure discovered during crawling"""
         csv_filename = f"complete_url_structure_{sanitize_filename(base_domain)}.csv"
@@ -658,7 +913,7 @@ WordPress site: {'Yes' if self.is_wordpress else 'No'}
             # Add header comment
             writer.writerow(['# COMPLETE URL STRUCTURE - All URLs discovered during actual crawling'])
             writer.writerow(['# This is the real, complete structure of the website'])
-            writer.writerow(['Number', 'URL', 'Status', 'File_Size_Bytes', 'Static_Path', 'Markdown_Path'])
+            writer.writerow(['Number', 'URL', 'Status', 'File_Size_Bytes', 'Static_Path', 'Markdown_Path', 'URL_Source'])
             
             row_num = 1
             
@@ -670,7 +925,8 @@ WordPress site: {'Yes' if self.is_wordpress else 'No'}
                     'Downloaded',
                     file_info.get('size', 0),
                     file_info.get('static_path', ''),
-                    file_info.get('markdown_path', '')
+                    file_info.get('markdown_path', ''),
+                    self._get_url_source(file_info['url'])
                 ])
                 row_num += 1
             
@@ -682,7 +938,8 @@ WordPress site: {'Yes' if self.is_wordpress else 'No'}
                     'Failed',
                     0,
                     '',
-                    ''
+                    '',
+                    self._get_url_source(failed_url)
                 ])
                 row_num += 1
         
@@ -855,7 +1112,7 @@ WordPress site: {'Yes' if self.is_wordpress else 'No'}
         summary = {
             'website_analysis': {
                 'domain': base_domain,
-                'total_pages_found': report.get('sitemap_urls_found', 0) + report['total_pages'],
+                'total_pages_found': report['total_pages'],  # Fixed: Use actual unique pages discovered, not sitemap + crawled
                 'pages_downloaded': report['successful_downloads'],
                 'download_date': datetime.now().isoformat(),
                 'is_wordpress': report.get('is_wordpress', False),
@@ -945,12 +1202,14 @@ WordPress site: {'Yes' if self.is_wordpress else 'No'}
         start_url = self.normalize_url(start_url)
         base_domain = urlparse(start_url).netloc
         
-        # Initialize tracking
+        # Initialize tracking and reset stats for new session
         urls_to_visit = [start_url]
         self.visited_urls.clear()
         self.failed_urls.clear()
         self.downloaded_files.clear()
         self.sitemap_urls.clear()
+        self.crawled_urls.clear()
+        self._reset_download_stats()  # Reset stats for new download session
         self.is_wordpress = False
         self.wordpress_info = {}
         
@@ -1073,52 +1332,109 @@ WordPress site: {'Yes' if self.is_wordpress else 'No'}
             self.console.print(f"[yellow]{i}...[/yellow]", end=" ")
             time.sleep(1)
         
-        self.console.print("\n[bold green]Starting download![/bold green]\n")
+        self.console.print(f"\n[bold green]🚀 Starting concurrent download with {self.max_concurrent_downloads} workers![/bold green]\n")
         
-        with Progress() as progress:
-            task = progress.add_task("[cyan]Downloading pages...", total=None)
-            
-            while urls_to_visit and len(self.visited_urls) < self.max_pages:
-                current_url = urls_to_visit.pop(0)
+        # Initialize stats
+        self.download_stats['start_time'] = time.time()
+        
+        # Create layout for beautiful concurrent display
+        layout = Layout()
+        layout.split_column(
+            Layout(name="header", size=8),
+            Layout(name="progress", size=3),
+            Layout(name="stats", size=8),
+            Layout(name="support", size=8)
+        )
+        
+        # Set up components
+        layout["support"].update(self._create_support_panel())
+        
+        with Live(layout, refresh_per_second=2, screen=True) as live:
+            with Progress(
+                SpinnerColumn(),
+                TextColumn("[progress.description]{task.description}"),
+                BarColumn(bar_width=40),
+                "[progress.percentage]{task.percentage:>3.1f}%",
+                "•",
+                DownloadColumn(),
+                "•",
+                TransferSpeedColumn(),
+                "•",
+                TimeRemainingColumn(),
+                console=self.console,
+                transient=False
+            ) as progress:
                 
-                if current_url in self.visited_urls:
-                    continue
+                # Add progress task
+                task = progress.add_task("[cyan]🕷️  Crawling website...", total=len(urls_to_visit))
+                layout["progress"].update(progress)
+                
+                # Header with beautiful title
+                header_panel = Panel(
+                    f"[bold cyan]🕷️  Website Downloader - Concurrent Mode[/bold cyan]\n"
+                    f"[white]Downloading: {base_domain}[/white]\n"
+                    f"[dim]Workers: {self.max_concurrent_downloads} • Total Pages: {len(urls_to_visit)}[/dim]",
+                    box=box.ROUNDED,
+                    style="cyan"
+                )
+                layout["header"].update(header_panel)
+                
+                # Process URLs concurrently
+                all_new_links = set()
+                
+                with ThreadPoolExecutor(max_workers=self.max_concurrent_downloads) as executor:
+                    # Submit initial batch
+                    future_to_url = {
+                        executor.submit(self._download_page_worker, url, base_domain): url 
+                        for url in urls_to_visit[:self.max_pages]
+                    }
                     
-                self.visited_urls.add(current_url)
-                progress.update(task, description=f"[cyan]Downloading: {current_url[:60]}...")
+                    # Process completed downloads
+                    for future in as_completed(future_to_url):
+                        url = future_to_url[future]
+                        self.visited_urls.add(url)
+                        
+                        try:
+                            result = future.result()
+                            
+                            if result['success']:
+                                # Track downloaded file
+                                self.downloaded_files.append({
+                                    'url': result['url'],
+                                    'static_path': result['static_path'],
+                                    'markdown_path': result['markdown_path'],
+                                    'size': result['size']
+                                })
+                                
+                                # Collect new links for potential future crawling
+                                all_new_links.update(result['new_links'])
+                                # Track URLs discovered through crawling for source attribution
+                                self.crawled_urls.update(result['new_links'])
+                            
+                            # Update progress and UI
+                            progress.update(task, advance=1)
+                            layout["stats"].update(Panel(
+                                self._create_stats_table(),
+                                title="[bold]📊 Live Statistics[/bold]",
+                                box=box.ROUNDED,
+                                style="green"
+                            ))
+                            
+                        except Exception as e:
+                            self.logger.error(f"Error processing result for {url}: {e}")
+                            progress.update(task, advance=1)
                 
-                # Download page
-                result = self.download_page(current_url)
-                if not result:
-                    continue
-                    
-                content, content_type = result
+                # Final update
+                progress.update(task, description="[green]✅ Download completed!")
+                layout["stats"].update(Panel(
+                    self._create_stats_table(),
+                    title="[bold]🎉 Final Statistics[/bold]",
+                    box=box.ROUNDED,
+                    style="green"
+                ))
                 
-                # Save static file
-                static_path = self.save_static_file(current_url, content, base_domain)
-                
-                # Save markdown file
-                markdown_path = self.save_markdown_file(current_url, content, base_domain)
-                
-                # Track downloaded file
-                self.downloaded_files.append({
-                    'url': current_url,
-                    'static_path': static_path,
-                    'markdown_path': markdown_path,
-                    'size': len(content)
-                })
-                
-                # Extract new links
-                new_links = self.extract_links(content, current_url)
-                for link in new_links:
-                    if link not in self.visited_urls and link not in urls_to_visit:
-                        urls_to_visit.append(link)
-                
-                # Update progress
-                progress.update(task, advance=1, total=len(self.visited_urls) + len(urls_to_visit))
-                
-                # Respect rate limiting
-                time.sleep(self.request_delay)
+                # Show completion message
+                time.sleep(2)  # Let user see final stats
                 
         # Generate sitemap.md files
         all_downloaded_urls = [file_info['url'] for file_info in self.downloaded_files]
@@ -1229,11 +1545,13 @@ WordPress site: {'Yes' if self.is_wordpress else 'No'}
         start_url = urls_to_visit[0]
         base_domain = urlparse(start_url).netloc
         
-        # Initialize tracking
+        # Initialize tracking and reset stats for new session
         self.visited_urls.clear()
         self.failed_urls.clear()
         self.downloaded_files.clear()
         self.sitemap_urls.clear()
+        self.crawled_urls.clear()
+        self._reset_download_stats()  # Reset stats for new download session
         self.is_wordpress = False
         self.wordpress_info = {}
         
@@ -1248,44 +1566,101 @@ WordPress site: {'Yes' if self.is_wordpress else 'No'}
             self.console.print(f"[yellow]{i}...[/yellow]", end=" ")
             time.sleep(1)
         
-        self.console.print("\n[bold green]Starting download![/bold green]\n")
+        self.console.print(f"\n[bold green]🚀 Starting concurrent CSV download with {self.max_concurrent_downloads} workers![/bold green]\n")
         
-        with Progress() as progress:
-            task = progress.add_task("[cyan]Downloading pages...", total=len(urls_to_visit))
-            
-            for current_url in urls_to_visit:
-                if current_url in self.visited_urls:
-                    continue
+        # Initialize stats
+        self.download_stats['start_time'] = time.time()
+        
+        # Create layout for beautiful concurrent display
+        layout = Layout()
+        layout.split_column(
+            Layout(name="header", size=8),
+            Layout(name="progress", size=3),
+            Layout(name="stats", size=8),
+            Layout(name="support", size=8)
+        )
+        
+        # Set up components
+        layout["support"].update(self._create_support_panel())
+        
+        with Live(layout, refresh_per_second=2, screen=True) as live:
+            with Progress(
+                SpinnerColumn(),
+                TextColumn("[progress.description]{task.description}"),
+                BarColumn(bar_width=40),
+                "[progress.percentage]{task.percentage:>3.1f}%",
+                "•",
+                DownloadColumn(),
+                "•",
+                TransferSpeedColumn(),
+                "•",
+                TimeRemainingColumn(),
+                console=self.console,
+                transient=False
+            ) as progress:
+                
+                # Add progress task
+                task = progress.add_task("[cyan]📄 Processing CSV URLs...", total=len(urls_to_visit))
+                layout["progress"].update(progress)
+                
+                # Header with beautiful title
+                header_panel = Panel(
+                    f"[bold cyan]📄 CSV Download - Concurrent Mode[/bold cyan]\n"
+                    f"[white]Source: {csv_path}[/white]\n"
+                    f"[dim]Workers: {self.max_concurrent_downloads} • Total Pages: {len(urls_to_visit)}[/dim]",
+                    box=box.ROUNDED,
+                    style="cyan"
+                )
+                layout["header"].update(header_panel)
+                
+                with ThreadPoolExecutor(max_workers=self.max_concurrent_downloads) as executor:
+                    # Submit all downloads
+                    future_to_url = {
+                        executor.submit(self._download_page_worker, url, base_domain): url 
+                        for url in urls_to_visit
+                    }
                     
-                self.visited_urls.add(current_url)
-                progress.update(task, description=f"[cyan]Downloading: {current_url[:60]}...")
+                    # Process completed downloads
+                    for future in as_completed(future_to_url):
+                        url = future_to_url[future]
+                        self.visited_urls.add(url)
+                        
+                        try:
+                            result = future.result()
+                            
+                            if result['success']:
+                                # Track downloaded file
+                                self.downloaded_files.append({
+                                    'url': result['url'],
+                                    'static_path': result['static_path'],
+                                    'markdown_path': result['markdown_path'],
+                                    'size': result['size']
+                                })
+                            
+                            # Update progress and UI
+                            progress.update(task, advance=1)
+                            layout["stats"].update(Panel(
+                                self._create_stats_table(),
+                                title="[bold]📊 Live Statistics[/bold]",
+                                box=box.ROUNDED,
+                                style="green"
+                            ))
+                            
+                        except Exception as e:
+                            self.logger.error(f"Error processing result for {url}: {e}")
+                            progress.update(task, advance=1)
                 
-                # Download page
-                result = self.download_page(current_url)
-                if not result:
-                    continue
-                    
-                content, content_type = result
+                # Final update
+                progress.update(task, description="[green]✅ CSV download completed!")
+                layout["stats"].update(Panel(
+                    self._create_stats_table(),
+                    title="[bold]🎉 Final Statistics[/bold]",
+                    box=box.ROUNDED,
+                    style="green"
+                ))
                 
-                # Save static file
-                static_path = self.save_static_file(current_url, content, base_domain)
-                
-                # Save markdown file
-                markdown_path = self.save_markdown_file(current_url, content, base_domain)
-                
-                # Track downloaded file
-                self.downloaded_files.append({
-                    'url': current_url,
-                    'static_path': static_path,
-                    'markdown_path': markdown_path,
-                    'size': len(content)
-                })
-                
-                # Update progress
-                progress.update(task, advance=1)
-                
-                # Respect rate limiting
-                time.sleep(self.request_delay)
+                # Show completion message
+                time.sleep(2)  # Let user see final stats
                 
         # Generate sitemap.md files
         all_downloaded_urls = [file_info['url'] for file_info in self.downloaded_files]

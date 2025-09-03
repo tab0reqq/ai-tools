@@ -105,7 +105,7 @@ setup_virtual_environment() {
     print_success "Virtual environment activated and pip updated"
 }
 
-# Function to install dependencies
+    # Function to install dependencies
 install_dependencies() {
     if [ -f "requirements.txt" ]; then
         print_status "Installing dependencies from requirements.txt..."
@@ -113,7 +113,7 @@ install_dependencies() {
         print_success "Dependencies installed successfully"
     else
         print_warning "requirements.txt not found, installing basic dependencies..."
-        pip install requests beautifulsoup4 html2text rich colorama pathvalidate python-dotenv
+        pip install requests beautifulsoup4 html2text rich colorama pathvalidate python-dotenv psutil
         print_success "Basic dependencies installed"
     fi
 }
@@ -136,6 +136,7 @@ MAX_RETRIES=3
 TIMEOUT=30
 MAX_PAGES=50
 MAX_FILE_SIZE=5MB
+MAX_CONCURRENT_DOWNLOADS=auto
 EOF
             print_success "Default .env file created"
         fi
@@ -197,30 +198,47 @@ clean_install() {
         print_success "Virtual environment removed"
     fi
     
-    # Remove environment files (credentials/secrets)
+    # Remove environment files (credentials/secrets) - CRITICAL for security
     if [ -f ".env" ]; then
         rm -f ".env"
-        print_success "Environment file (.env) removed"
+        print_success "Environment file (.env) removed - SECRETS CLEANED"
     fi
     
-    # Remove user-specific data files
-    rm -f download_report_*.json
-    if ls download_report_*.json 1> /dev/null 2>&1; then
-        print_success "Download report files removed"
+    # Remove any backup or alternative env files
+    rm -f .env.* env.local env.production env.development .environment
+    if ls .env.* env.local env.production env.development .environment 1> /dev/null 2>&1; then
+        print_success "Additional environment files removed"
     fi
     
-    # Remove CSV export files
-    rm -f urls_to_download_*.csv
-    if ls urls_to_download_*.csv 1> /dev/null 2>&1; then
+    # Remove user-specific data files and reports
+    rm -f download_report_*.json comprehensive_summary.json comprehensive_summary.md
+    if ls download_report_*.json comprehensive_summary.json comprehensive_summary.md 1> /dev/null 2>&1; then
+        print_success "Download report and analysis files removed"
+    fi
+    
+    # Remove CSV export files (both old and new formats)
+    # Note: user_agents.json is kept as it's configuration, not user data
+    rm -f urls_to_download_*.csv complete_url_structure_*.csv
+    if ls urls_to_download_*.csv complete_url_structure_*.csv 1> /dev/null 2>&1; then
         print_success "CSV export files removed"
     fi
     
-    # Remove log files and directories
-    rm -f *.log
+    # Remove demo and development files
+    if [ -f "demo_concurrency.py" ]; then
+        rm -f demo_concurrency.py
+        print_success "Demo files removed"
+    fi
+    
+    # Remove log files and directories (including session-specific logs)
+    rm -f *.log website_downloader.log
     if [ -d "logs" ]; then
         rm -rf logs/*
         print_success "Log files cleaned"
     fi
+    
+    # Clean logs from output directories (session-specific)
+    find output -name "*.log" -delete 2>/dev/null || true
+    find output -name "website_downloader.log" -delete 2>/dev/null || true
     
     # Remove downloaded content directories (legacy directories)
     if [ -d "static_sites" ]; then
@@ -263,9 +281,33 @@ clean_install() {
         rm -rf temp
     fi
     
+    # Final security scan for potential secrets in source code
+    print_status "🔍 Scanning source code for potential secrets..."
+    
+    # Check for common secret patterns in Python files
+    SECRET_PATTERNS="password|api_key|secret|token|auth|credential|private_key"
+    SUSPICIOUS_FILES=$(grep -r -i -l "$SECRET_PATTERNS" *.py 2>/dev/null | grep -v "__pycache__" || true)
+    
+    if [ -n "$SUSPICIOUS_FILES" ]; then
+        print_warning "⚠️  POTENTIAL SECRETS FOUND in source files:"
+        echo "$SUSPICIOUS_FILES" | while read -r file; do
+            print_warning "   - $file (contains potential secret patterns)"
+        done
+        print_warning "⚠️  MANUAL REVIEW REQUIRED before committing!"
+    else
+        print_success "✅ No obvious secret patterns found in source code"
+    fi
+    
     print_success "🎉 Repository cleaned and ready for GitHub deployment!"
     print_status "All sensitive data, user data, and temporary files have been removed."
-    print_warning "Remember to review the code before committing to ensure no secrets are hardcoded."
+    print_status "✅ Environment files (.env) - REMOVED"
+    print_status "✅ User downloads and reports - REMOVED"
+    print_status "✅ Session logs and temporary files - REMOVED"
+    print_status "✅ Virtual environment and cache - REMOVED"
+    print_status "✅ Demo and development files - REMOVED"
+    print_status "✅ Source code security scan - COMPLETED"
+    print_warning "⚠️  FINAL CHECK: Review the code before committing to ensure no secrets are hardcoded!"
+    print_warning "⚠️  VERIFY: Check that no API keys, passwords, or sensitive data remain in source code!"
 }
 
 # Main execution

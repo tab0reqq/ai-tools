@@ -1,244 +1,221 @@
-**Happy downloading!** 🕷️✨
+# 🕷️ Website Downloader
 
-Made with my 🧠 with the help of Cursor AI.
+[![Python 3.8+](https://img.shields.io/badge/Python-3.8+-blue.svg)](https://python.org)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+[![Beautiful Terminal UI](https://img.shields.io/badge/UI-Rich%20Terminal-brightgreen.svg)](https://github.com/Textualize/rich)
 
-## Support and Connect
+**Smart Website Downloader with AI-Ready Output** - Download entire websites with intelligent controls, comprehensive analysis, and beautiful terminal interface.
 
-If you find this project useful, consider supporting me by buying me a coffee at:
-[buycoffee.to/ai-tools](https://buycoffee.to/ai-tools).
+Perfect for AI training data, offline browsing, content analysis, and website archiving.
 
-Feel free to connect with me:
-- **Name**: Jarosław Tabor
-- **Website**: [jarektabor.pl](http://jarektabor.pl)
+---
 
-# 🕷️ Website Downloader by Jarek Tabor
+## ✨ Key Features
 
-A powerful, interactive terminal application for downloading entire websites with beautiful UI and dual output formats.
+### 🎯 **Smart Download Controls**
+- **System Limits Protection**: Automatic safeguards against runaway downloads
+- **User Choice Options**: When limits are exceeded, choose how to proceed
+- **CSV Export/Import**: Selective downloading with full URL management
+- **Progress Tracking**: Beautiful real-time progress bars and statistics
+- **Back Navigation**: Easy return to main menu from any step
 
-## 🌟 Features
+### 🧠 **AI-Ready Output Formats**
+- **Static HTML**: Perfect for offline browsing and preservation
+- **Markdown Conversion**: Clean, structured text optimized for AI processing
+- **Comprehensive Analysis**: Technology detection and website profiling
+- **JSON Reports**: Machine-readable download summaries
 
-### Core Functionality
-- **🌐 Complete Website Download** - Downloads all pages from a website (same domain only)
-- **🗺️ Intelligent Sitemap Detection** - Automatically finds and parses XML sitemaps
-- **⚡ WordPress Detection & Support** - Detects WordPress sites and finds WP-specific sitemaps
-- **📁 Interactive File Browser** - Beautiful terminal file browser with pagination and navigation
-- **🔒 Safe Domain Filtering** - Only downloads from the same domain to prevent abuse
-- **🛡️ Robust Error Handling** - Graceful handling of network errors and edge cases
+### ⚙️ **Advanced Configuration System**
+- **Interactive Settings Menu**: Live system analysis and configuration
+- **Intelligent Concurrency**: Automatic worker calculation based on system resources
+- **Manual Override Options**: Fine-tune settings with safety warnings
+- **Best Practice Guidance**: Built-in recommendations for optimal performance
+- **Real-time Adjustments**: Modify settings without restarting
 
-### Smart Download Management
-- **🚦 System Limits & User Control** - Intelligent handling of large websites with user options
-- **📋 CSV Export/Import** - Generate URL lists for manual selection and batch processing
-- **⏱️ User Confirmation** - 5-second countdown with cancellation option before downloads
-- **🎯 Selective Downloads** - Choose exactly which pages to download via CSV editing
+### 🌐 **Professional Request Handling**
+- **Realistic User Agents**: Predefined options for MacBook, Windows, and Ubuntu
+- **Custom User Agent Support**: Paste your own browser identification
+- **Smart Delay Configuration**: Respectful crawling with best practice guidance
+- **Timeout Management**: Balance speed and reliability
+- **Rate Limiting Protection**: Avoid triggering anti-bot measures
 
-### Advanced Output & Analysis
-- **📄 Dual Output Formats**:
-  - Static HTML files for offline browsing
-  - AI-friendly Markdown files for parsing and analysis
-  - Timestamped session directories for organization
-- **📊 Comprehensive Technology Detection** - Identifies analytics, frameworks, CDNs, e-commerce platforms
-- **🎨 Beautiful Terminal UI** - Rich interface with progress bars, tables, and panels
-- **⚙️ Configurable Settings** - Environment-based configuration with system limits
-- **📈 Marketing-Ready Reports** - Detailed analysis perfect for digital marketers and data scientists
+### 📊 **Resource Management**
+- **Page Limit Controls**: Prevent endless crawling with smart limits
+- **File Size Controls**: Avoid memory issues with configurable limits
+- **Download Statistics**: Reset per-session to show current progress only
+- **System Analysis**: Live CPU, memory, and load monitoring
+
+### 🛡️ **Built-in Safety**
+- **Domain Restrictions**: Only downloads from the same domain
+- **Respectful Crawling**: Configurable delays and limits
+- **Resource Protection**: Memory and CPU safeguards
+- **Smart Error Handling**: Robust failure recovery
+
+### 🎨 **Beautiful Interface**
+- **Rich Terminal UI**: Colorful, intuitive command-line interface
+- **Interactive Menus**: Easy navigation through all features
+- **Animated Loading Screens**: Professional system analysis animations
+- **Real-time Feedback**: Live progress and status updates
+- **File Browser Integration**: Easy exploration of downloaded content
+
+---
 
 ## 🚀 Quick Start
 
-### Prerequisites
+1. **Clone & Setup**
+   ```bash
+   git clone <repository-url>
+   cd website-downloader
+   chmod +x run.sh
+   ./run.sh
+   ```
 
-- Python 3.7 or higher
-- Internet connection
-- Terminal/Command line access
+2. **First Run**
+   - Application automatically sets up Python virtual environment
+   - Installs all required dependencies
+   - Shows animated system analysis
+   - Launches beautiful terminal interface
 
-### Installation & Usage
+3. **Download a Website**
+   - Enter website URL (or type 'back' to return to menu)
+   - Application analyzes your system for optimal performance
+   - Choose download options based on site size
+   - Monitor real-time progress with live statistics
+   - Browse downloaded files with integrated file browser
 
-1. **Clone or download** this repository
-2. **Run the application** with a single command:
+4. **Configure Settings**
+   - Access advanced settings from main menu
+   - Live system analysis shows optimal concurrency
+   - Configure user agent, delays, and limits
+   - All changes include best practice guidance
 
-```bash
-./run.sh
-```
+---
 
-That's it! The script will:
-- ✅ Check Python version
-- ✅ Create virtual environment
-- ✅ Install dependencies
-- ✅ Set up configuration
-- ✅ Create output directories
-- ✅ Launch the interactive application
-
-### Alternative Commands
-
-```bash
-# Setup only (don't run)
-./run.sh --setup
-
-# Clean for GitHub deployment (removes ALL user data, logs, .env, output/, CSV files)
-./run.sh --clean
-
-# Show help
-./run.sh --help
-```
-
-## 📖 Usage Guide
+## 📖 How to Use
 
 ### Main Menu Options
 
-1. **Download a website** - Enter a URL and download the entire site with smart options
-2. **Download from CSV file** - Import and download from a pre-selected URL list
-3. **Browse downloaded files** - Use the interactive file browser
-4. **View application settings** - Check current configuration
-5. **Exit application** - Quit the program
+1. **Download a website** - Full website crawling with back navigation
+2. **Download from CSV file** - Selective URL downloading  
+3. **Browse downloaded files** - Integrated file explorer
+4. **View application settings** - Advanced interactive configuration
+5. **Exit application** - Clean shutdown with support message
 
-### Interactive File Browser
+### Settings Menu Features
 
-The file browser provides intuitive navigation:
+**Main Settings Options:**
+1. 🔄 **Recalculate concurrency** - Live system analysis with detailed metrics
+2. ⚙️ **Manual concurrency override** - Fine-tuning with safety warnings
+3. 📊 **Configure download limits** - Pages and file size management
+4. 🌐 **Configure request settings** - User agents, delays, and timeouts
+5. 📄 **View .env file location** - Environment configuration guidance
+6. ↩️ **Return to main menu** - Easy navigation
 
-- **Numbers (1, 2, 3...)** - Select items
-- **'n' or 'next'** - Next page
-- **'p' or 'prev'** - Previous page
-- **'f' or 'first'** - First page
-- **'l' or 'last'** - Last page
-- **'q' or 'quit'** - Exit browser
-- **'.' or 'type'** - Type path manually
+**Download Limits Configuration:**
+- **Max Pages**: Smart recommendations based on site type
+- **Max File Size**: Memory-safe limits with best practices
 
-### Example Usage Flow
+**Request Settings Configuration:**  
+- **User Agent Selection**: Realistic browser identification
+- **Request Delay**: Respectful crawling with rate limit protection
+- **Timeout Settings**: Balance of speed and reliability
 
-#### Standard Website Download
-1. Run `./run.sh`
-2. Choose option 1 (Download a website)
-3. Enter URL: `https://example.com`
-4. After sitemap analysis, choose from:
-   - **1) Download website** - Direct download
-   - **2) Generate URL structure as CSV** - Export for manual editing
-   - **3) Generate CSV & download** - Export and download in one step
-   - **4) Cancel** - Exit
-5. Watch the 5-second countdown (press Ctrl+C to cancel)
-6. Monitor beautiful progress indicators
-7. Browse results in timestamped `output/` folders
+### Download Process
 
-#### CSV-Based Selective Download
-1. Run `./run.sh`
-2. Choose option 2 (Download from CSV file)
-3. Use file browser to select your CSV file
-4. Watch download progress for selected URLs only
-5. View results organized by session timestamp
+The downloader follows this intelligent workflow:
 
-## 📁 Output Structure
+1. **URL Input with Navigation** - Enter URL or type 'back' to return
+2. **Animated System Analysis** - Professional loading with progress tracking
+3. **URL Validation** - Ensures proper website format
+4. **WordPress Detection** - Identifies and analyzes WordPress sites
+5. **Sitemap Discovery** - Finds and parses XML sitemaps
+6. **Smart Limits Check** - Protects against overwhelming downloads
+7. **User Confirmation** - 5-second countdown with cancellation option
+8. **Concurrent Downloads** - Optimized parallel processing
+9. **Live Progress Tracking** - Real-time statistics (per-session only)
+10. **Comprehensive Summary** - Detailed download report
 
-### New Timestamped Session Structure
-Each download creates a unique timestamped directory to prevent conflicts:
-
-```
-output/
-└── example.com-2025-01-02-143015/
-    ├── static_html/
-    │   ├── index.html
-    │   ├── sitemap.md          # ← Navigation sitemap with HTML links
-    │   ├── about.html
-    │   ├── contact/
-    │   │   └── index.html
-    │   └── blog/
-    │       ├── post1.html
-    │       └── post2.html
-    ├── markdown/
-    │   ├── index.md
-    │   ├── sitemap.md          # ← Navigation sitemap with MD links
-    │   ├── about.md
-    │   ├── contact/
-    │   │   └── index.md
-    │   └── blog/
-    │       ├── post1.md
-    │       └── post2.md
-    ├── download_report.json    # ← Basic download statistics
-    ├── comprehensive_summary.json  # ← Detailed analysis (JSON)
-    ├── comprehensive_summary.md    # ← Human-readable report
-    └── urls_to_download_*.csv      # ← CSV export files (when generated)
-```
-
-### Benefits of New Structure
-- **🚫 No Conflicts** - Each session gets its own directory
-- **📅 Chronological** - Easy to find downloads by date/time
-- **📦 Complete** - All related files in one place
-- **🔍 Organized** - Clear separation of formats and reports
-
-### Static HTML Files
-Perfect for:
-- 🌐 Offline browsing
-- 📱 Local website testing
-- 🔗 Preserving link structure
-- 🗺️ Easy navigation via sitemap.md
-
-### Markdown Files
-Each Markdown file includes:
-- 📋 Metadata header (URL, title, domain, timestamp)
-- 📝 Clean, formatted content
-- 🤖 AI-optimized structure
-
-Perfect for:
-- 🤖 AI analysis and processing
-- 📊 Content analysis
-- 🔍 Search and indexing
-- 📋 Site structure understanding
-
-### Comprehensive Analysis Reports
-The new comprehensive summary includes:
-- **🔧 Technology Stack** - Analytics, frameworks, CDNs detected
-- **📊 SEO Analysis** - Sitemap availability, internal links
-- **📈 Performance Metrics** - Success rates, file sizes
-- **⚡ WordPress Details** - Version, theme, plugins (if applicable)
-
-### Example Sitemap.md Output
-```markdown
-# Sitemap for example.com
-
-Generated on: 2025-01-02 14:30:15
-Total pages: 25
-WordPress site: Yes
-WordPress version: 6.3.1
-WordPress theme: twentytwentythree
-
-## Pages
-
-| Page | Local File |
-|------|------------|
-| Home | [index.md](index.md) |
-| about | [about.md](about.md) |
-| contact | [contact.md](contact.md) |
-| blog/post-1 | [blog/post-1.md](blog/post-1.md) |
-| blog/post-2 | [blog/post-2.md](blog/post-2.md) |
-```
+---
 
 ## ⚙️ Configuration
 
-### Environment Variables
+### Interactive Settings Menu
 
-Create or modify `.env` file:
+Access the comprehensive settings interface from the main menu:
+
+- **🔄 Live Concurrency Calculation**: Real-time system analysis
+- **⚙️ Manual Override Options**: Fine-tune with safety warnings
+- **📊 Download Limits Configuration**: Pages and file size controls
+- **🌐 Request Settings**: User agent, delays, and timeouts
+- **📄 Environment File Management**: Direct .env file guidance
+
+### Environment Settings
+
+Copy `env.example` to `.env` and customize:
 
 ```bash
-# Request settings
-USER_AGENT=Mozilla/5.0 (compatible; WebsiteDownloader/1.0)
-REQUEST_DELAY=1          # Seconds between requests
-MAX_RETRIES=3           # Failed request retries
-TIMEOUT=30              # Request timeout in seconds
-
-# System limits (hard limits to protect resources)
-# When a website has more pages than MAX_PAGES, the user will be prompted to:
-# 1. Export all URLs to CSV for manual selection
-# 2. Download only the first MAX_PAGES pages
-# 3. Cancel the download
-MAX_PAGES=50            # System limit - user gets options when exceeded
-MAX_FILE_SIZE=5MB       # Maximum file size limit
-
-# Note: Authentication features are planned for future releases
-# See BACKLOG.md for upcoming authentication options
+cp env.example .env
 ```
 
-### Smart Limit Handling
-When a website has more pages than `MAX_PAGES`, users get these options:
-1. **Download website** - Download up to the limit
-2. **Generate URL structure as CSV** - Export all URLs for manual selection
-3. **Generate CSV & download** - Export CSV and download selected pages
-4. **Cancel** - Exit without downloading
+### Comprehensive Settings
+
+| Setting | Default | Best Practices | Description |
+|---------|---------|----------------|-------------|
+| `USER_AGENT` | Generic | Browser-like | Realistic browser identification |
+| `REQUEST_DELAY` | 1s | 1-2s recommended | Respectful crawling delay |
+| `MAX_RETRIES` | 3 | 3-5 recommended | Network error resilience |
+| `TIMEOUT` | 30s | 20-30s recommended | Request timeout |
+| `MAX_PAGES` | 50 | 10-100 by site size | System limit with user options |
+| `MAX_FILE_SIZE` | 5MB | 3-5MB recommended | Individual file size limit |
+| `MAX_CONCURRENT_DOWNLOADS` | auto | auto recommended | Intelligent worker calculation |
+
+### User Agent Management
+
+User agent strings are now managed in a separate `user_agents.json` configuration file for easy maintenance and extensibility.
+
+**Predefined Options (organized by category):**
+
+**🖥️ Desktop Browsers:**
+- **MacBook M4 Pro (Safari 18.6)**: Modern macOS environment
+- **Corporate Windows (Chrome 120)**: Typical business setup  
+- **Ubuntu Laptop (Firefox 121)**: Linux development environment
+
+**📱 Mobile Browsers:**
+- **iPhone 12 (Safari 18.6)**: Mobile testing for responsive sites
+- **Samsung Galaxy S23 (Chrome 120)**: Modern Android smartphone
+
+**📊 Tablet Browsers:**
+- **iPad Pro (Safari 18.6)**: Tablet testing and responsive design
+
+**➕ Custom Option:** Paste your own user agent string
+
+**🔧 Adding New User Agents:**
+Edit `user_agents.json` to add new options:
+```json
+{
+  "user_agents": {
+    "your_device": {
+      "name": "Your Device Name",
+      "ua": "Your User Agent String",
+      "description": "Description of the device/browser",
+      "category": "desktop|mobile|tablet",
+      "platform": "macOS|Windows|Linux|iOS|Android|iPadOS"
+    }
+  }
+}
+```
+
+---
+
+## 🎛️ Advanced Features
+
+### System Limits and User Options
+
+When a website exceeds the configured `MAX_PAGES` limit, users receive intelligent options:
+
+1. **Generate URL structure as CSV** - Export all URLs for manual selection
+2. **Generate CSV & download** - Export CSV and download selected pages
+3. **Cancel** - Exit without downloading
 
 ### Default Settings
 
@@ -250,6 +227,22 @@ When a website has more pages than `MAX_PAGES`, users get these options:
 | Max Pages | 50 pages | System limit with user options |
 | Max File Size | 5MB | File size limit |
 | User Agent | Custom string | Respectful identification |
+| **Concurrent Workers** | **auto** | **Intelligent system analysis** |
+
+#### 🚀 Concurrency Performance Examples
+
+**Your System Performance (varies by hardware):**
+```
+Sequential Mode:  50 pages × 2s delay = 100+ seconds
+Concurrent Mode:  50 pages ÷ N workers = 10-20 seconds
+Result:          5-10x performance improvement! 🔥
+```
+
+**Intelligent Worker Calculation:**
+- **12-core system**: ~14 workers (with load balancing)
+- **8-core system**: ~9-12 workers (depending on load)  
+- **4-core system**: ~6-8 workers (with memory limits)
+- **2-core system**: ~4-5 workers (minimum efficiency)
 
 ### CSV File Format
 For selective downloads, CSV files use this format:
@@ -277,73 +270,42 @@ Before committing your project to GitHub, use the clean command to remove all se
 - 📊 **User Data**: Download reports, logs, `output/` directory, CSV exports (`urls_to_download_*.csv`)
 - 🗂️ **Legacy Directories**: `static_sites/`, `markdown_output/` (old structure)
 - 🗑️ **Temporary Files**: Python cache, backup files, OS-specific files
-- 💾 **Virtual Environment**: Complete `venv/` directory
 
-### What stays (for GitHub):
-- ✅ **Source Code**: All `.py` files
-- ✅ **Documentation**: `README.md`, `LICENSE`, `IMPROVEMENTS.md`
-- ✅ **Configuration**: `requirements.txt`, `env.example`
-- ✅ **Examples**: `sample_urls.csv` for CSV format reference
+---
 
-Perfect for creating a clean repository ready for public sharing! 🚀
+## 🎯 Real-time Progress Dashboard
 
-## 🛠️ Technical Details
+```
+┌─────────────────────────────────────────────────────────────┐
+│ 🕷️  Downloading: example.com                               │
+├─────────────────────────────────────────────────────────────┤
+│ ████████████████████░░░░ 75% • 38/50 • 2.3MB/s • 00:05    │
+├─────────────────────────────────────────────────────────────┤
+│ 🔥 Workers: 14    ✅ Completed: 38    ❌ Failed: 0         │
+│ 📊 Speed: 2.3MB/s    💾 Downloaded: 15.2MB                 │
+├─────────────────────────────────────────────────────────────┤
+│                ☕ Support This Project!                     │
+│         Help keep this tool free and awesome!              │
+│         🌐 Support: buycoffee.to/ai-tools                   │
+│     Your support helps maintain and improve this tool ❤️   │
+└─────────────────────────────────────────────────────────────┘
+```
 
-### Architecture
+### Dashboard Features
+- **🎯 Real-time Progress**: Live progress bars with completion percentage
+- **⚡ Speed Monitoring**: Download speeds and transfer rates  
+- **📊 Live Statistics**: Worker count, completed/failed downloads, total bytes (per-session)
+- **💝 Support Integration**: Text-based support messages (no QR codes)
+- **🎨 Beautiful Styling**: Rich terminal UI with colors and animations
+- **🔄 Auto-refresh**: Updates every 0.5 seconds for smooth experience
+- **🔄 Session Isolation**: Statistics reset for each new download
 
-- **`main.py`** - Interactive terminal application
-- **`website_downloader.py`** - Core downloading logic
-- **`file_browser.py`** - Interactive file browser
-- **`run.sh`** - Setup and execution script
-
-### Dependencies
-
-- **`requests`** - HTTP requests
-- **`beautifulsoup4`** - HTML parsing
-- **`html2text`** - HTML to Markdown conversion
-- **`rich`** - Beautiful terminal UI
-- **`colorama`** - Cross-platform colors
-- **`pathvalidate`** - Safe file naming
-- **`python-dotenv`** - Environment configuration
-
-### Features in Detail
-
-#### Domain Filtering
-- Automatically detects base domain
-- Filters out external links
-- Handles www/non-www variants
-- Prevents abuse and respects boundaries
-
-#### Sitemap Detection & Processing
-- Automatically checks `/sitemap.xml`, `/sitemap_index.xml`, and other common locations
-- Parses `robots.txt` for sitemap declarations
-- Supports WordPress-specific sitemaps (`/wp-sitemap.xml`, etc.)
-- Handles sitemap indexes with recursive parsing
-- Extracts URLs from both XML and text sitemaps
-- Validates all URLs against domain restrictions
-
-#### WordPress Detection
-- Detects WordPress installations automatically
-- Extracts WordPress version from generator meta tags
-- Identifies active themes and plugins
-- Finds WordPress-specific paths (`/wp-content/`, `/wp-admin/`)
-- Searches for additional WordPress sitemap formats
-- Displays WordPress information in reports and sitemaps
-
-#### File Processing
-- Converts relative links in HTML
-- Sanitizes filenames for filesystem
-- Handles special characters and Unicode
-- Creates proper directory structure
-- Generates navigation sitemaps for both output formats
-
-#### Error Handling
-- Network timeouts and retries
-- Permission errors
-- Invalid URLs
-- XML parsing errors
-- File system errors
-- Graceful degradation
+### Animation System
+- **Professional Loading Screens**: Multi-phase system analysis
+- **Progress Indicators**: Smooth spinner animations with progress bars
+- **Timing Control**: Minimum display duration for better UX
+- **Different Animations**: Initial setup vs recalculation contexts
+- **System Feedback**: Real CPU, memory, and load analysis during animations
 
 ## 📊 Logging and Reports
 
@@ -356,133 +318,154 @@ Perfect for creating a clean repository ready for public sharing! 🚀
 {
   "start_url": "https://example.com",
   "base_domain": "example.com",
-  "total_pages": 25,
-  "successful_downloads": 23,
+  "total_pages": 42,
+  "successful_downloads": 40,
   "failed_urls": 2,
-  "sitemap_urls_found": 15,
   "is_wordpress": true,
   "wordpress_info": {
-    "is_wordpress": true,
     "version": "6.3.1",
     "theme": "twentytwentythree",
-    "plugins": ["contact-form-7", "yoast-seo"],
-    "wp_content_url": "https://example.com/wp-content/"
-  },
-  "base_output_dir": "output/example.com-2025-01-02-143015",
-  "static_output_dir": "output/example.com-2025-01-02-143015/static_html",
-  "markdown_output_dir": "output/example.com-2025-01-02-143015/markdown",
-  "downloaded_files": [...]
-}
-```
-
-### Comprehensive Analysis Report
-The new `comprehensive_summary.json` includes:
-```json
-{
-  "website_analysis": {
-    "domain": "example.com",
-    "total_pages_found": 45,
-    "pages_downloaded": 23,
-    "is_wordpress": true
+    "plugins": ["contact-form-7", "yoast-seo"]
   },
   "technologies_detected": {
     "analytics": ["Google Analytics", "Facebook Pixel"],
-    "frameworks": ["jQuery", "Bootstrap"],
+    "frameworks": ["React", "jQuery"],
     "cdn": ["Cloudflare"],
-    "ecommerce": ["WooCommerce"]
-  },
-  "seo_analysis": {
-    "sitemap_available": true,
-    "total_internal_links": 23
-  },
-  "download_performance": {
-    "success_rate": 95.8,
-    "failed_downloads": 1
+    "cms": ["WordPress"]
   }
 }
 ```
 
-## 🤝 Contributing
+## 🎨 Output Structure
 
-Contributions are welcome! Areas for improvement:
+Each download creates a timestamped directory:
 
-- 🔧 Additional output formats (JSON, XML, etc.)
-- 🎨 More UI themes and customization
-- 🔍 Search functionality within downloaded content
-- 📱 Mobile-friendly output formats
-- 🔐 Authentication methods (see BACKLOG.md)
-- 🚀 Performance optimizations and parallel downloads
-- 🌐 Web interface for public deployment
-- 📊 Advanced analytics and reporting features
+```
+output/
+└── example.com-2024-01-15-143022/
+    ├── static_html/           # Original HTML files
+    │   ├── index.html
+    │   ├── about.html
+    │   └── contact.html
+    ├── markdown/              # AI-friendly Markdown
+    │   ├── index.md
+    │   ├── about.md
+    │   └── contact.md
+    ├── comprehensive_summary.json    # Machine-readable analysis
+    ├── comprehensive_summary.md      # Human-readable report
+    ├── download_report.json          # Download statistics
+    ├── complete_url_structure_example.com.csv  # URL inventory
+    └── website_downloader.log        # Session log
+```
 
-## 📄 License
+---
 
-MIT License - see LICENSE file for details.
+## 🔧 Development & Contributions
 
-## 🆘 Troubleshooting
+### Running for Development
+
+```bash
+# Install dependencies in development mode
+pip install -r requirements.txt
+
+# Run directly with Python
+python main.py
+
+# Or use the setup script
+./run.sh --setup  # Setup only, don't run
+```
+
+### Contributing
+
+1. Fork the repository
+2. Create a feature branch (`git checkout -b feature/amazing-feature`)
+3. Commit your changes (`git commit -m 'Add amazing feature'`)
+4. Push to the branch (`git push origin feature/amazing-feature`)
+5. Open a Pull Request
+
+### Code Style
+
+This project follows Python best practices:
+- Type hints for better code clarity
+- Comprehensive error handling
+- Clean separation of concerns
+- Rich terminal UI for better user experience
+
+---
+
+## 📋 Requirements
+
+- **Python 3.8+**
+- **Internet connection** for downloads
+- **Terminal support** for rich UI features
+
+### Dependencies
+All dependencies are automatically installed via `run.sh`:
+
+- `requests` - HTTP client for downloads
+- `beautifulsoup4` - HTML parsing and processing
+- `rich` - Beautiful terminal UI components
+- `html2text` - HTML to Markdown conversion
+- `pathvalidate` - Safe filename validation
+- `psutil` - System resource monitoring
+- `python-dotenv` - Environment variable management
+
+---
+
+## ❗ Important Notes
+
+### Ethical Usage
+- **Respect robots.txt**: Always check website's robots.txt file
+- **Be respectful**: Use appropriate delays between requests
+- **Copyright awareness**: Respect intellectual property rights
+- **Terms of service**: Check website terms before downloading
+
+### Best Practices
+- Start with small delay values and increase if needed
+- Monitor system resources during large downloads
+- Use CSV export for very large websites
+- Keep downloads to same-domain only (built-in safety)
+
+---
+
+## 🐛 Troubleshooting
 
 ### Common Issues
 
-**Python version error**
-```bash
-# Install Python 3.7+
-# macOS: brew install python3
-# Ubuntu: sudo apt install python3
-# Windows: Download from python.org
-```
+1. **Permission Denied**
+   ```bash
+   chmod +x run.sh
+   ```
 
-**Permission denied**
-```bash
-chmod +x run.sh
-```
+2. **Python Version Issues**
+   - Ensure Python 3.8+ is installed
+   - Check with `python3 --version`
 
-**Virtual environment issues**
-```bash
-./run.sh --clean  # Clean for GitHub deployment
-```
+3. **Network Timeouts**
+   - Increase `TIMEOUT` in `.env` file
+   - Check internet connection stability
 
-**Network errors**
-- Check internet connection
-- Verify URL is accessible
-- Some sites may block automated requests
+4. **Memory Issues**
+   - Reduce `MAX_CONCURRENT_DOWNLOADS`
+   - Lower `MAX_FILE_SIZE` limit
+   - Use CSV export for large sites
 
-### Getting Help
-
-1. Check the logs in `output/[domain]-[timestamp]/website_downloader.log`
-2. Review the download report JSON files
-3. Use `./run.sh --help` for script options
-4. Check environment configuration in `.env`
-
-## 🎯 Use Cases
-
-### For Digital Marketers
-- 📊 **Technology Stack Analysis** - Identify competitors' tools and platforms
-- 🔍 **SEO Auditing** - Analyze site structure and optimization
-- 📈 **Competitive Research** - Study competitor websites systematically
-- 📋 **Content Strategy** - Analyze content patterns and structures
-
-### For Developers
-- 📱 **Offline Testing** - Test websites without internet connection
-- 🔧 **Website Migration** - Archive and migrate existing sites
-- 🧪 **Performance Testing** - Test with static content for speed analysis
-- 📦 **Backup Solutions** - Create comprehensive website backups
-
-### For Data Scientists & Researchers
-- 📊 **Content Analysis** - Systematic website content research
-- 🤖 **AI Training Data** - Collect structured web content for ML
-- 📈 **Web Analytics** - Study website patterns and technologies
-- 🔍 **Market Research** - Analyze industry website trends
-
-### For Content Creators & Agencies
-- 📝 **Content Auditing** - Comprehensive content inventory
-- 🔍 **Competitive Analysis** - Study competitor content strategies
-- 📋 **Client Reporting** - Generate detailed website analysis reports
-- 💼 **Proposal Preparation** - Analyze client websites before pitching
-
-### For AI/ML Projects
-- 🤖 **Training Data Collection** - Gather clean, structured web content
-- 📝 **NLP Processing** - Process website content for language models
-- 🔍 **Content Classification** - Categorize and analyze web content
-- 📊 **Technology Detection** - Build datasets of technology usage patterns
+5. **Access Denied by Website**
+   - Try different user agent strings
+   - Increase request delays
+   - Check if site blocks automated tools
 
 ---
+
+**Happy downloading!** 🕷️✨
+
+Made with 🧠 using Cursor AI.
+
+## Support and Connect
+
+If you find this project useful, consider supporting me by buying me a coffee at:
+[buycoffee.to/ai-tools](https://buycoffee.to/ai-tools).
+
+Feel free to connect with me:
+- **Name**: Jarosław Tabor
+- **Website**: [jarektabor.pl](http://jarektabor.pl)

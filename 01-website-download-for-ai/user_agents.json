@@ -1,0 +1,54 @@
+{
+  "user_agents": {
+    "macbook_m4_pro": {
+      "name": "MacBook M4 Pro (Safari 18.6)",
+      "ua": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.6 Safari/605.1.15",
+      "description": "Modern macOS with Apple Silicon M4 Pro",
+      "category": "desktop",
+      "platform": "macOS"
+    },
+    "windows_chrome": {
+      "name": "Corporate Windows Laptop (Chrome 120)",
+      "ua": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
+      "description": "Typical corporate Windows environment",
+      "category": "desktop",
+      "platform": "Windows"
+    },
+    "ubuntu_firefox": {
+      "name": "Ubuntu Laptop (Firefox 121)",
+      "ua": "Mozilla/5.0 (X11; Ubuntu; Linux x86_64; rv:121.0) Gecko/20100101 Firefox/121.0",
+      "description": "Ubuntu Linux development environment",
+      "category": "desktop",
+      "platform": "Linux"
+    },
+    "iphone_12": {
+      "name": "iPhone 12 (Safari 18.6)",
+      "ua": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_6_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.6 Mobile/15E148 Safari/604.1",
+      "description": "Mobile iPhone for testing mobile sites",
+      "category": "mobile",
+      "platform": "iOS"
+    },
+    "android_chrome": {
+      "name": "Samsung Galaxy S23 (Chrome 120)",
+      "ua": "Mozilla/5.0 (Linux; Android 14; SM-S918B) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36",
+      "description": "Modern Android smartphone",
+      "category": "mobile",
+      "platform": "Android"
+    },
+    "ipad_safari": {
+      "name": "iPad Pro (Safari 18.6)",
+      "ua": "Mozilla/5.0 (iPad; CPU OS 18_6_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.6 Mobile/15E148 Safari/604.1",
+      "description": "iPad Pro for tablet testing",
+      "category": "tablet",
+      "platform": "iPadOS"
+    }
+  },
+  "metadata": {
+    "version": "1.0",
+    "last_updated": "2024-01-03",
+    "description": "User agent strings for the Website Downloader application",
+    "usage": "This file contains predefined user agent strings organized by platform and device type. Users can add new entries or modify existing ones.",
+    "categories": ["desktop", "mobile", "tablet"],
+    "platforms": ["macOS", "Windows", "Linux", "iOS", "Android", "iPadOS"]
+  }
+}
