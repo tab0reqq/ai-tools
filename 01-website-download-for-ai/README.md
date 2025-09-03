@@ -17,19 +17,29 @@ A powerful, interactive terminal application for downloading entire websites wit
 
 ## 🌟 Features
 
+### Core Functionality
 - **🌐 Complete Website Download** - Downloads all pages from a website (same domain only)
 - **🗺️ Intelligent Sitemap Detection** - Automatically finds and parses XML sitemaps
 - **⚡ WordPress Detection & Support** - Detects WordPress sites and finds WP-specific sitemaps
 - **📁 Interactive File Browser** - Beautiful terminal file browser with pagination and navigation
+- **🔒 Safe Domain Filtering** - Only downloads from the same domain to prevent abuse
+- **🛡️ Robust Error Handling** - Graceful handling of network errors and edge cases
+
+### Smart Download Management
+- **🚦 System Limits & User Control** - Intelligent handling of large websites with user options
+- **📋 CSV Export/Import** - Generate URL lists for manual selection and batch processing
+- **⏱️ User Confirmation** - 5-second countdown with cancellation option before downloads
+- **🎯 Selective Downloads** - Choose exactly which pages to download via CSV editing
+
+### Advanced Output & Analysis
 - **📄 Dual Output Formats**:
   - Static HTML files for offline browsing
   - AI-friendly Markdown files for parsing and analysis
-  - Sitemap.md files for both formats with relative links
+  - Timestamped session directories for organization
+- **📊 Comprehensive Technology Detection** - Identifies analytics, frameworks, CDNs, e-commerce platforms
 - **🎨 Beautiful Terminal UI** - Rich interface with progress bars, tables, and panels
-- **⚙️ Configurable Settings** - Environment-based configuration
-- **🔒 Safe Domain Filtering** - Only downloads from the same domain to prevent abuse
-- **📊 Comprehensive Reporting** - Detailed download reports with WordPress info and statistics
-- **🛡️ Robust Error Handling** - Graceful handling of network errors and edge cases
+- **⚙️ Configurable Settings** - Environment-based configuration with system limits
+- **📈 Marketing-Ready Reports** - Detailed analysis perfect for digital marketers and data scientists
 
 ## 🚀 Quick Start
 
@@ -62,7 +72,7 @@ That's it! The script will:
 # Setup only (don't run)
 ./run.sh --setup
 
-# Clean for GitHub deployment (removes ALL user data, logs, .env files)
+# Clean for GitHub deployment (removes ALL user data, logs, .env, output/, CSV files)
 ./run.sh --clean
 
 # Show help
@@ -73,10 +83,11 @@ That's it! The script will:
 
 ### Main Menu Options
 
-1. **Download a website** - Enter a URL and download the entire site
-2. **Browse downloaded files** - Use the interactive file browser
-3. **View application settings** - Check current configuration
-4. **Exit application** - Quit the program
+1. **Download a website** - Enter a URL and download the entire site with smart options
+2. **Download from CSV file** - Import and download from a pre-selected URL list
+3. **Browse downloaded files** - Use the interactive file browser
+4. **View application settings** - Check current configuration
+5. **Exit application** - Quit the program
 
 ### Interactive File Browser
 
@@ -92,64 +103,89 @@ The file browser provides intuitive navigation:
 
 ### Example Usage Flow
 
+#### Standard Website Download
 1. Run `./run.sh`
 2. Choose option 1 (Download a website)
 3. Enter URL: `https://example.com`
-4. Watch the beautiful progress indicators
-5. Browse downloaded files with option 2
-6. View results in `static_sites/` and `markdown_output/`
+4. After sitemap analysis, choose from:
+   - **1) Download website** - Direct download
+   - **2) Generate URL structure as CSV** - Export for manual editing
+   - **3) Generate CSV & download** - Export and download in one step
+   - **4) Cancel** - Exit
+5. Watch the 5-second countdown (press Ctrl+C to cancel)
+6. Monitor beautiful progress indicators
+7. Browse results in timestamped `output/` folders
+
+#### CSV-Based Selective Download
+1. Run `./run.sh`
+2. Choose option 2 (Download from CSV file)
+3. Use file browser to select your CSV file
+4. Watch download progress for selected URLs only
+5. View results organized by session timestamp
 
 ## 📁 Output Structure
 
-### Static HTML Files (`static_sites/`)
+### New Timestamped Session Structure
+Each download creates a unique timestamped directory to prevent conflicts:
+
 ```
-static_sites/
-└── example.com/
-    ├── index.html
-    ├── sitemap.md          # ← Navigation sitemap with HTML links
-    ├── about.html
-    ├── contact/
-    │   └── index.html
-    └── blog/
-        ├── post1.html
-        └── post2.html
+output/
+└── example.com-2025-01-02-143015/
+    ├── static_html/
+    │   ├── index.html
+    │   ├── sitemap.md          # ← Navigation sitemap with HTML links
+    │   ├── about.html
+    │   ├── contact/
+    │   │   └── index.html
+    │   └── blog/
+    │       ├── post1.html
+    │       └── post2.html
+    ├── markdown/
+    │   ├── index.md
+    │   ├── sitemap.md          # ← Navigation sitemap with MD links
+    │   ├── about.md
+    │   ├── contact/
+    │   │   └── index.md
+    │   └── blog/
+    │       ├── post1.md
+    │       └── post2.md
+    ├── download_report.json    # ← Basic download statistics
+    ├── comprehensive_summary.json  # ← Detailed analysis (JSON)
+    ├── comprehensive_summary.md    # ← Human-readable report
+    └── urls_to_download_*.csv      # ← CSV export files (when generated)
 ```
 
+### Benefits of New Structure
+- **🚫 No Conflicts** - Each session gets its own directory
+- **📅 Chronological** - Easy to find downloads by date/time
+- **📦 Complete** - All related files in one place
+- **🔍 Organized** - Clear separation of formats and reports
+
+### Static HTML Files
 Perfect for:
 - 🌐 Offline browsing
 - 📱 Local website testing
 - 🔗 Preserving link structure
 - 🗺️ Easy navigation via sitemap.md
 
-### Markdown Files (`markdown_output/`)
-```
-markdown_output/
-└── example.com/
-    ├── index.md
-    ├── sitemap.md          # ← Navigation sitemap with MD links
-    ├── about.md
-    ├── contact/
-    │   └── index.md
-    └── blog/
-        ├── post1.md
-        └── post2.md
-```
-
+### Markdown Files
 Each Markdown file includes:
 - 📋 Metadata header (URL, title, domain, timestamp)
 - 📝 Clean, formatted content
 - 🤖 AI-optimized structure
-
-The `sitemap.md` includes:
-- 📊 Site statistics and WordPress info
-- 🗺️ Complete page listing with relative links
-- ⚡ WordPress version and theme detection
 
 Perfect for:
 - 🤖 AI analysis and processing
 - 📊 Content analysis
 - 🔍 Search and indexing
 - 📋 Site structure understanding
+
+### Comprehensive Analysis Reports
+The new comprehensive summary includes:
+- **🔧 Technology Stack** - Analytics, frameworks, CDNs detected
+- **📊 SEO Analysis** - Sitemap availability, internal links
+- **📈 Performance Metrics** - Success rates, file sizes
+- **⚡ WordPress Details** - Version, theme, plugins (if applicable)
 
 ### Example Sitemap.md Output
 ```markdown
@@ -185,18 +221,24 @@ REQUEST_DELAY=1          # Seconds between requests
 MAX_RETRIES=3           # Failed request retries
 TIMEOUT=30              # Request timeout in seconds
 
-# Download limits
-MAX_PAGES=1000          # Maximum pages to download
-MAX_FILE_SIZE=50MB      # Maximum file size (not implemented yet)
+# System limits (hard limits to protect resources)
+# When a website has more pages than MAX_PAGES, the user will be prompted to:
+# 1. Export all URLs to CSV for manual selection
+# 2. Download only the first MAX_PAGES pages
+# 3. Cancel the download
+MAX_PAGES=50            # System limit - user gets options when exceeded
+MAX_FILE_SIZE=5MB       # Maximum file size limit
 
-# Output directories
-STATIC_OUTPUT_DIR=static_sites
-MARKDOWN_OUTPUT_DIR=markdown_output
-
-# Optional authentication (if needed)
-# AUTH_USERNAME=your_username
-# AUTH_PASSWORD=your_password
+# Note: Authentication features are planned for future releases
+# See BACKLOG.md for upcoming authentication options
 ```
+
+### Smart Limit Handling
+When a website has more pages than `MAX_PAGES`, users get these options:
+1. **Download website** - Download up to the limit
+2. **Generate URL structure as CSV** - Export all URLs for manual selection
+3. **Generate CSV & download** - Export CSV and download selected pages
+4. **Cancel** - Exit without downloading
 
 ### Default Settings
 
@@ -205,8 +247,22 @@ MARKDOWN_OUTPUT_DIR=markdown_output
 | Request Delay | 1 second | Polite crawling delay |
 | Max Retries | 3 attempts | Network error resilience |
 | Timeout | 30 seconds | Request timeout |
-| Max Pages | 1000 pages | Prevent runaway downloads |
+| Max Pages | 50 pages | System limit with user options |
+| Max File Size | 5MB | File size limit |
 | User Agent | Custom string | Respectful identification |
+
+### CSV File Format
+For selective downloads, CSV files use this format:
+```csv
+Number,URL,Queue
+1,https://example.com,yes
+2,https://example.com/about,yes
+3,https://example.com/contact,no
+4,https://example.com/products,yes
+```
+- **Number**: Sequential numbering
+- **URL**: Full URL to download
+- **Queue**: `yes` to download, `no` to skip
 
 ## 🧹 Preparing for GitHub Deployment
 
@@ -218,15 +274,16 @@ Before committing your project to GitHub, use the clean command to remove all se
 
 ### What gets cleaned:
 - 🔐 **Credentials**: `.env` files (keeps `env.example`)
-- 📊 **User Data**: Download reports, logs, downloaded content
+- 📊 **User Data**: Download reports, logs, `output/` directory, CSV exports (`urls_to_download_*.csv`)
+- 🗂️ **Legacy Directories**: `static_sites/`, `markdown_output/` (old structure)
 - 🗑️ **Temporary Files**: Python cache, backup files, OS-specific files
 - 💾 **Virtual Environment**: Complete `venv/` directory
 
 ### What stays (for GitHub):
 - ✅ **Source Code**: All `.py` files
-- ✅ **Documentation**: `README.md`, `LICENSE`
+- ✅ **Documentation**: `README.md`, `LICENSE`, `IMPROVEMENTS.md`
 - ✅ **Configuration**: `requirements.txt`, `env.example`
-- ✅ **Project Structure**: Empty output directories
+- ✅ **Examples**: `sample_urls.csv` for CSV format reference
 
 Perfect for creating a clean repository ready for public sharing! 🚀
 
@@ -291,7 +348,7 @@ Perfect for creating a clean repository ready for public sharing! 🚀
 ## 📊 Logging and Reports
 
 ### Log Files
-- **`website_downloader.log`** - Detailed operation logs
+- **`output/[domain]-[timestamp]/website_downloader.log`** - Detailed operation logs (session-specific)
 - **`download_report_[domain].json`** - Structured download reports
 
 ### Report Contents
@@ -311,9 +368,37 @@ Perfect for creating a clean repository ready for public sharing! 🚀
     "plugins": ["contact-form-7", "yoast-seo"],
     "wp_content_url": "https://example.com/wp-content/"
   },
-  "static_output_dir": "static_sites/example.com",
-  "markdown_output_dir": "markdown_output/example.com",
+  "base_output_dir": "output/example.com-2025-01-02-143015",
+  "static_output_dir": "output/example.com-2025-01-02-143015/static_html",
+  "markdown_output_dir": "output/example.com-2025-01-02-143015/markdown",
   "downloaded_files": [...]
+}
+```
+
+### Comprehensive Analysis Report
+The new `comprehensive_summary.json` includes:
+```json
+{
+  "website_analysis": {
+    "domain": "example.com",
+    "total_pages_found": 45,
+    "pages_downloaded": 23,
+    "is_wordpress": true
+  },
+  "technologies_detected": {
+    "analytics": ["Google Analytics", "Facebook Pixel"],
+    "frameworks": ["jQuery", "Bootstrap"],
+    "cdn": ["Cloudflare"],
+    "ecommerce": ["WooCommerce"]
+  },
+  "seo_analysis": {
+    "sitemap_available": true,
+    "total_internal_links": 23
+  },
+  "download_performance": {
+    "success_rate": 95.8,
+    "failed_downloads": 1
+  }
 }
 ```
 
@@ -321,12 +406,14 @@ Perfect for creating a clean repository ready for public sharing! 🚀
 
 Contributions are welcome! Areas for improvement:
 
-- 🔧 Additional output formats
-- 🎨 More UI themes
-- 🔍 Search functionality
-- 📱 Mobile-friendly output
-- 🔐 Advanced authentication
-- 🚀 Performance optimizations
+- 🔧 Additional output formats (JSON, XML, etc.)
+- 🎨 More UI themes and customization
+- 🔍 Search functionality within downloaded content
+- 📱 Mobile-friendly output formats
+- 🔐 Authentication methods (see BACKLOG.md)
+- 🚀 Performance optimizations and parallel downloads
+- 🌐 Web interface for public deployment
+- 📊 Advanced analytics and reporting features
 
 ## 📄 License
 
@@ -361,31 +448,41 @@ chmod +x run.sh
 
 ### Getting Help
 
-1. Check the logs in `website_downloader.log`
+1. Check the logs in `output/[domain]-[timestamp]/website_downloader.log`
 2. Review the download report JSON files
 3. Use `./run.sh --help` for script options
 4. Check environment configuration in `.env`
 
 ## 🎯 Use Cases
 
+### For Digital Marketers
+- 📊 **Technology Stack Analysis** - Identify competitors' tools and platforms
+- 🔍 **SEO Auditing** - Analyze site structure and optimization
+- 📈 **Competitive Research** - Study competitor websites systematically
+- 📋 **Content Strategy** - Analyze content patterns and structures
+
 ### For Developers
-- 📱 Offline testing of websites
-- 🔧 Website migration and archival
-- 🧪 Performance testing with static content
+- 📱 **Offline Testing** - Test websites without internet connection
+- 🔧 **Website Migration** - Archive and migrate existing sites
+- 🧪 **Performance Testing** - Test with static content for speed analysis
+- 📦 **Backup Solutions** - Create comprehensive website backups
 
-### For Researchers
-- 📊 Content analysis and research
-- 🤖 AI training data preparation
-- 📈 Website structure analysis
+### For Data Scientists & Researchers
+- 📊 **Content Analysis** - Systematic website content research
+- 🤖 **AI Training Data** - Collect structured web content for ML
+- 📈 **Web Analytics** - Study website patterns and technologies
+- 🔍 **Market Research** - Analyze industry website trends
 
-### For Content Creators
-- 📝 Content backup and archival
-- 🔍 Competitive analysis
-- 📋 Content auditing
+### For Content Creators & Agencies
+- 📝 **Content Auditing** - Comprehensive content inventory
+- 🔍 **Competitive Analysis** - Study competitor content strategies
+- 📋 **Client Reporting** - Generate detailed website analysis reports
+- 💼 **Proposal Preparation** - Analyze client websites before pitching
 
 ### For AI/ML Projects
-- 🤖 Training data collection
-- 📝 Text analysis and NLP
-- 🔍 Content classification
+- 🤖 **Training Data Collection** - Gather clean, structured web content
+- 📝 **NLP Processing** - Process website content for language models
+- 🔍 **Content Classification** - Categorize and analyze web content
+- 📊 **Technology Detection** - Build datasets of technology usage patterns
 
 ---

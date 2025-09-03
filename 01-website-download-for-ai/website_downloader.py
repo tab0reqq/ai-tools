@@ -16,6 +16,8 @@ import time
 import re
 import json
 import xml.etree.ElementTree as ET
+import csv
+from datetime import datetime
 from pathlib import Path
 from urllib.parse import urljoin, urlparse, unquote
 from typing import Set, List, Dict, Optional, Tuple
@@ -58,9 +60,13 @@ class WebsiteDownloader:
         self.request_delay = float(os.getenv('REQUEST_DELAY', '1'))
         self.max_retries = int(os.getenv('MAX_RETRIES', '3'))
         self.timeout = int(os.getenv('TIMEOUT', '30'))
-        self.max_pages = int(os.getenv('MAX_PAGES', '1000'))
-        self.static_output_dir = os.getenv('STATIC_OUTPUT_DIR', 'static_sites')
-        self.markdown_output_dir = os.getenv('MARKDOWN_OUTPUT_DIR', 'markdown_output')
+        self.max_pages = int(os.getenv('MAX_PAGES', '50'))  # System limit
+        self.max_file_size = os.getenv('MAX_FILE_SIZE', '5MB')  # System limit
+        
+        # Base output directory - will be set per session
+        self.base_output_dir = None
+        self.static_output_dir = None
+        self.markdown_output_dir = None
         
         # Setup session headers
         self.session.headers.update({
@@ -71,16 +77,17 @@ class WebsiteDownloader:
             'Connection': 'keep-alive',
         })
         
-        # Setup logging
-        logging.basicConfig(
-            level=logging.INFO,
-            format='%(asctime)s - %(levelname)s - %(message)s',
-            handlers=[
-                logging.FileHandler('website_downloader.log'),
-                logging.StreamHandler()
-            ]
-        )
+        # Setup basic logging (will be enhanced per session)
         self.logger = logging.getLogger(__name__)
+        self.logger.setLevel(logging.INFO)
+        
+        # Add console handler for immediate feedback
+        if not self.logger.handlers:
+            console_handler = logging.StreamHandler()
+            console_handler.setLevel(logging.INFO)
+            formatter = logging.Formatter('%(asctime)s - %(levelname)s - %(message)s')
+            console_handler.setFormatter(formatter)
+            self.logger.addHandler(console_handler)
         
         # HTML to Markdown converter setup
         self.html2text = html2text.HTML2Text()
@@ -351,7 +358,8 @@ class WebsiteDownloader:
                     if self.is_same_domain(url, sitemap_url) and self.is_valid_url(url):
                         urls.add(self.normalize_url(url))
             
-            self.show_info(f"Extracted {len(urls)} URLs from sitemap: {sitemap_url}")
+            # Removed individual sitemap logging to reduce duplicate output
+            # Total will be shown at the end
             
         except ET.ParseError as e:
             self.logger.warning(f"XML parsing error for sitemap {sitemap_url}: {e}")
@@ -412,12 +420,58 @@ class WebsiteDownloader:
                     
         return None
         
+    def setup_session_logging(self, base_output_dir: str):
+        """Setup session-specific logging with file handler in the output directory"""
+        log_file = Path(base_output_dir) / "website_downloader.log"
+        
+        # Remove any existing file handlers to avoid duplicates
+        for handler in self.logger.handlers[:]:
+            if isinstance(handler, logging.FileHandler):
+                self.logger.removeHandler(handler)
+                handler.close()
+        
+        # Clean up any old log file in main directory (legacy)
+        old_log_file = Path("website_downloader.log")
+        if old_log_file.exists():
+            try:
+                old_log_file.unlink()
+                self.logger.info("Cleaned up old log file from main directory")
+            except Exception:
+                pass  # Ignore if we can't delete it
+        
+        # Add new file handler for this session
+        file_handler = logging.FileHandler(log_file)
+        file_handler.setLevel(logging.INFO)
+        formatter = logging.Formatter('%(asctime)s - %(levelname)s - %(message)s')
+        file_handler.setFormatter(formatter)
+        self.logger.addHandler(file_handler)
+        
+        self.logger.info(f"Session logging started: {log_file}")
+        
+    def create_output_directories(self, base_domain: str) -> Tuple[str, str, str]:
+        """Create timestamped output directories for this session"""
+        timestamp = datetime.now().strftime('%Y-%m-%d-%H%M%S')
+        session_dir = f"output/{sanitize_filename(base_domain)}-{timestamp}"
+        
+        self.base_output_dir = session_dir
+        self.static_output_dir = f"{session_dir}/static_html"
+        self.markdown_output_dir = f"{session_dir}/markdown"
+        
+        # Create directories
+        Path(self.static_output_dir).mkdir(parents=True, exist_ok=True)
+        Path(self.markdown_output_dir).mkdir(parents=True, exist_ok=True)
+        
+        # Setup session-specific logging
+        self.setup_session_logging(self.base_output_dir)
+        
+        return self.base_output_dir, self.static_output_dir, self.markdown_output_dir
+        
     def save_static_file(self, url: str, content: str, base_domain: str) -> str:
         """Save HTML content as static file"""
         parsed = urlparse(url)
         
-        # Create directory structure
-        domain_dir = Path(self.static_output_dir) / sanitize_filename(base_domain)
+        # Create directory structure within static_html
+        domain_dir = Path(self.static_output_dir)
         
         # Create file path from URL path
         url_path = parsed.path.strip('/')
@@ -455,8 +509,8 @@ class WebsiteDownloader:
         """Convert HTML to Markdown and save"""
         parsed = urlparse(url)
         
-        # Create directory structure
-        domain_dir = Path(self.markdown_output_dir) / sanitize_filename(base_domain)
+        # Create directory structure within markdown
+        domain_dir = Path(self.markdown_output_dir)
         
         # Create file path from URL path
         url_path = parsed.path.strip('/')
@@ -559,18 +613,329 @@ WordPress site: {'Yes' if self.is_wordpress else 'No'}
             markdown_sitemap_content += f"| {page_title} | [{md_file}]({md_file}) |\n"
         
         # Save static sitemap
-        static_sitemap_path = Path(self.static_output_dir) / sanitize_filename(base_domain) / "sitemap.md"
-        static_sitemap_path.parent.mkdir(parents=True, exist_ok=True)
+        static_sitemap_path = Path(self.static_output_dir) / "sitemap.md"
         with open(static_sitemap_path, 'w', encoding='utf-8') as f:
             f.write(static_sitemap_content)
         
         # Save markdown sitemap
-        markdown_sitemap_path = Path(self.markdown_output_dir) / sanitize_filename(base_domain) / "sitemap.md"
-        markdown_sitemap_path.parent.mkdir(parents=True, exist_ok=True)
+        markdown_sitemap_path = Path(self.markdown_output_dir) / "sitemap.md"
         with open(markdown_sitemap_path, 'w', encoding='utf-8') as f:
             f.write(markdown_sitemap_content)
         
         return str(static_sitemap_path), str(markdown_sitemap_path)
+        
+    def export_urls_to_csv(self, urls: List[str], base_domain: str) -> str:
+        """Export URLs to CSV file for manual selection (sitemap-based)"""
+        csv_filename = f"urls_to_download_{sanitize_filename(base_domain)}.csv"
+        # Save CSV file in the session-specific output directory
+        if self.base_output_dir:
+            csv_path = Path(self.base_output_dir) / csv_filename
+        else:
+            # Fallback to current directory if session directory not set
+            csv_path = Path(csv_filename)
+        
+        with open(csv_path, 'w', newline='', encoding='utf-8') as csvfile:
+            writer = csv.writer(csvfile)
+            # Add header comment
+            writer.writerow(['# SITEMAP-BASED URL STRUCTURE - This contains estimated URLs from sitemaps only'])
+            writer.writerow(['# To get complete URL structure, download the website first'])
+            writer.writerow(['Number', 'URL', 'Queue'])
+            
+            for i, url in enumerate(urls, 1):
+                # Default to 'yes' for first max_pages, 'no' for the rest
+                queue_status = 'yes' if i <= self.max_pages else 'no'
+                writer.writerow([i, url, queue_status])
+        
+        return str(csv_path)
+    
+    def export_complete_url_structure(self, base_domain: str, downloaded_files: List[Dict]) -> str:
+        """Export complete URL structure discovered during crawling"""
+        csv_filename = f"complete_url_structure_{sanitize_filename(base_domain)}.csv"
+        csv_path = Path(self.base_output_dir) / csv_filename
+        
+        with open(csv_path, 'w', newline='', encoding='utf-8') as csvfile:
+            writer = csv.writer(csvfile)
+            # Add header comment
+            writer.writerow(['# COMPLETE URL STRUCTURE - All URLs discovered during actual crawling'])
+            writer.writerow(['# This is the real, complete structure of the website'])
+            writer.writerow(['Number', 'URL', 'Status', 'File_Size_Bytes', 'Static_Path', 'Markdown_Path'])
+            
+            row_num = 1
+            
+            # Add successfully downloaded files
+            for file_info in downloaded_files:
+                writer.writerow([
+                    row_num,
+                    file_info['url'],
+                    'Downloaded',
+                    file_info.get('size', 0),
+                    file_info.get('static_path', ''),
+                    file_info.get('markdown_path', '')
+                ])
+                row_num += 1
+            
+            # Add failed URLs if any
+            for failed_url in self.failed_urls:
+                writer.writerow([
+                    row_num,
+                    failed_url,
+                    'Failed',
+                    0,
+                    '',
+                    ''
+                ])
+                row_num += 1
+        
+        return str(csv_path)
+    
+    def load_urls_from_csv(self, csv_path: str) -> List[str]:
+        """Load URLs from CSV file, only those marked as 'yes' in queue column"""
+        urls_to_download = []
+        
+        try:
+            with open(csv_path, 'r', encoding='utf-8') as csvfile:
+                # Read all lines and skip comment lines starting with #
+                lines = csvfile.readlines()
+                data_lines = [line for line in lines if not line.strip().startswith('#')]
+                
+                # Create a new string from non-comment lines
+                csv_data = ''.join(data_lines)
+                
+                # Use StringIO to create a file-like object for csv.DictReader
+                from io import StringIO
+                csv_file = StringIO(csv_data)
+                
+                reader = csv.DictReader(csv_file)
+                for row in reader:
+                    if row.get('Queue', '').lower() in ['yes', 'y', '1', 'true']:
+                        urls_to_download.append(row['URL'])
+                        
+            self.show_success(f"Loaded {len(urls_to_download)} URLs from CSV file")
+            return urls_to_download
+            
+        except Exception as e:
+            self.show_error(f"Error loading CSV file: {e}")
+            return []
+    
+    def detect_technologies(self, html_content: str, base_url: str) -> Dict:
+        """Detect technologies, tracking, and analytics platforms used on the website"""
+        technologies = {
+            'cms': [],
+            'analytics': [],
+            'tracking': [],
+            'frameworks': [],
+            'libraries': [],
+            'advertising': [],
+            'social_media': [],
+            'ecommerce': [],
+            'security': [],
+            'fonts': [],
+            'cdn': [],
+            'other': []
+        }
+        
+        try:
+            soup = BeautifulSoup(html_content, 'html.parser')
+            page_text = str(soup).lower()
+            
+            # Analytics and Tracking
+            analytics_patterns = {
+                'Google Analytics': [r'google-analytics\.com', r'gtag\(', r'ga\('],
+                'Google Tag Manager': [r'googletagmanager\.com'],
+                'Facebook Pixel': [r'facebook\.net/tr', r'fbq\('],
+                'Adobe Analytics': [r'omniture\.com', r'adobe\.com.*analytics'],
+                'Hotjar': [r'hotjar\.com'],
+                'Mixpanel': [r'mixpanel\.com'],
+                'Segment': [r'segment\.(io|com)'],
+                'Matomo': [r'matomo\.', r'piwik\.'],
+                'Yandex Metrica': [r'metrica\.yandex'],
+                'Clicky': [r'clicky\.com'],
+            }
+            
+            for tech, patterns in analytics_patterns.items():
+                if any(re.search(pattern, page_text) for pattern in patterns):
+                    technologies['analytics'].append(tech)
+            
+            # Advertising
+            advertising_patterns = {
+                'Google AdSense': [r'googlesyndication\.com'],
+                'Google Ads': [r'googleadservices\.com'],
+                'Facebook Ads': [r'facebook\.com.*ads'],
+                'Amazon Associates': [r'amazon-adsystem\.com'],
+                'Media.net': [r'media\.net'],
+            }
+            
+            for tech, patterns in advertising_patterns.items():
+                if any(re.search(pattern, page_text) for pattern in patterns):
+                    technologies['advertising'].append(tech)
+            
+            # Frameworks and Libraries
+            framework_patterns = {
+                'jQuery': [r'jquery'],
+                'React': [r'react', r'reactjs'],
+                'Vue.js': [r'vue\.js', r'vuejs'],
+                'Angular': [r'angular'],
+                'Bootstrap': [r'bootstrap'],
+                'Foundation': [r'foundation'],
+                'Tailwind CSS': [r'tailwindcss'],
+                'D3.js': [r'd3\.js', r'd3\.min\.js'],
+            }
+            
+            for tech, patterns in framework_patterns.items():
+                if any(re.search(pattern, page_text) for pattern in patterns):
+                    technologies['frameworks'].append(tech)
+            
+            # CDN
+            cdn_patterns = {
+                'Cloudflare': [r'cloudflare'],
+                'AWS CloudFront': [r'cloudfront\.net'],
+                'MaxCDN': [r'maxcdn\.com'],
+                'jsDelivr': [r'jsdelivr\.net'],
+                'cdnjs': [r'cdnjs\.cloudflare\.com'],
+            }
+            
+            for tech, patterns in cdn_patterns.items():
+                if any(re.search(pattern, page_text) for pattern in patterns):
+                    technologies['cdn'].append(tech)
+            
+            # E-commerce
+            ecommerce_patterns = {
+                'Shopify': [r'shopify', r'myshopify\.com'],
+                'WooCommerce': [r'woocommerce', r'wc-'],
+                'Magento': [r'magento'],
+                'PrestaShop': [r'prestashop'],
+                'BigCommerce': [r'bigcommerce'],
+                'Stripe': [r'stripe\.com'],
+                'PayPal': [r'paypal\.com'],
+            }
+            
+            for tech, patterns in ecommerce_patterns.items():
+                if any(re.search(pattern, page_text) for pattern in patterns):
+                    technologies['ecommerce'].append(tech)
+            
+            # Social Media
+            social_patterns = {
+                'Facebook': [r'facebook\.com'],
+                'Twitter': [r'twitter\.com', r'x\.com'],
+                'LinkedIn': [r'linkedin\.com'],
+                'Instagram': [r'instagram\.com'],
+                'YouTube': [r'youtube\.com'],
+                'TikTok': [r'tiktok\.com'],
+            }
+            
+            for tech, patterns in social_patterns.items():
+                if any(re.search(pattern, page_text) for pattern in patterns):
+                    technologies['social_media'].append(tech)
+            
+            # Remove duplicates
+            for category in technologies:
+                technologies[category] = list(set(technologies[category]))
+                
+        except Exception as e:
+            self.logger.warning(f"Error detecting technologies: {e}")
+        
+        return technologies
+    
+    def generate_comprehensive_summary(self, report: Dict):
+        """Generate comprehensive summary for marketers and data scientists"""
+        base_domain = report['base_domain']
+        
+        # Analyze first downloaded page for technology detection
+        technologies = {}
+        if report['downloaded_files']:
+            first_file = report['downloaded_files'][0]
+            try:
+                with open(first_file['static_path'], 'r', encoding='utf-8') as f:
+                    content = f.read()
+                    technologies = self.detect_technologies(content, first_file['url'])
+            except Exception as e:
+                self.logger.warning(f"Could not analyze technologies: {e}")
+        
+        # Create comprehensive summary
+        summary = {
+            'website_analysis': {
+                'domain': base_domain,
+                'total_pages_found': report.get('sitemap_urls_found', 0) + report['total_pages'],
+                'pages_downloaded': report['successful_downloads'],
+                'download_date': datetime.now().isoformat(),
+                'is_wordpress': report.get('is_wordpress', False),
+                'wordpress_info': report.get('wordpress_info', {}),
+            },
+            'technologies_detected': technologies,
+            'seo_analysis': {
+                'sitemap_available': report.get('sitemap_urls_found', 0) > 0,
+                'total_internal_links': len(report.get('downloaded_files', [])),
+            },
+            'content_analysis': {
+                'total_files_size': sum(f.get('size', 0) for f in report.get('downloaded_files', [])),
+                'average_page_size': sum(f.get('size', 0) for f in report.get('downloaded_files', [])) / max(1, len(report.get('downloaded_files', []))),
+            },
+            'download_performance': {
+                'success_rate': (report['successful_downloads'] / max(1, report['total_pages'])) * 100,
+                'failed_downloads': report['failed_urls'],
+            }
+        }
+        
+        # Save as JSON
+        summary_json_path = Path(self.base_output_dir) / "comprehensive_summary.json"
+        with open(summary_json_path, 'w', encoding='utf-8') as f:
+            json.dump(summary, f, indent=2, ensure_ascii=False)
+        
+        # Save as Markdown for easy reading
+        summary_md_path = Path(self.base_output_dir) / "comprehensive_summary.md"
+        with open(summary_md_path, 'w', encoding='utf-8') as f:
+            f.write(self.generate_summary_markdown(summary))
+        
+        self.show_success(f"Comprehensive summary saved to: {summary_json_path} and {summary_md_path}")
+    
+    def generate_summary_markdown(self, summary: Dict) -> str:
+        """Generate markdown format of comprehensive summary"""
+        md_content = f"""# Website Analysis Report
+        
+## Website Overview
+- **Domain**: {summary['website_analysis']['domain']}
+- **Analysis Date**: {summary['website_analysis']['download_date'][:10]}
+- **Total Pages Found**: {summary['website_analysis']['total_pages_found']}
+- **Pages Downloaded**: {summary['website_analysis']['pages_downloaded']}
+- **WordPress Site**: {'Yes' if summary['website_analysis']['is_wordpress'] else 'No'}
+
+## Technology Stack
+"""
+        
+        # Add technology sections
+        tech_data = summary.get('technologies_detected', {})
+        for category, items in tech_data.items():
+            if items:
+                category_name = category.replace('_', ' ').title()
+                md_content += f"\\n### {category_name}\\n"
+                for item in items:
+                    md_content += f"- {item}\\n"
+        
+        md_content += f"""
+## SEO Analysis
+- **Sitemap Available**: {'Yes' if summary['seo_analysis']['sitemap_available'] else 'No'}
+- **Internal Links Found**: {summary['seo_analysis']['total_internal_links']}
+
+## Content Analysis
+- **Total Content Size**: {self.format_bytes(summary['content_analysis']['total_files_size'])}
+- **Average Page Size**: {self.format_bytes(summary['content_analysis']['average_page_size'])}
+
+## Download Performance
+- **Success Rate**: {summary['download_performance']['success_rate']:.1f}%
+- **Failed Downloads**: {summary['download_performance']['failed_downloads']}
+
+---
+*Generated by Website Downloader - AI Tools*
+"""
+        return md_content
+    
+    def format_bytes(self, bytes_size: float) -> str:
+        """Format bytes to human readable format"""
+        for unit in ['B', 'KB', 'MB', 'GB']:
+            if bytes_size < 1024:
+                return f"{bytes_size:.1f} {unit}"
+            bytes_size /= 1024
+        return f"{bytes_size:.1f} TB"
         
     def crawl_website(self, start_url: str) -> Dict:
         """Main crawling function"""
@@ -589,9 +954,9 @@ WordPress site: {'Yes' if self.is_wordpress else 'No'}
         self.is_wordpress = False
         self.wordpress_info = {}
         
-        # Create output directories
-        Path(self.static_output_dir).mkdir(exist_ok=True)
-        Path(self.markdown_output_dir).mkdir(exist_ok=True)
+        # Create timestamped output directories for this session
+        base_output_dir, static_output_dir, markdown_output_dir = self.create_output_directories(base_domain)
+        self.show_success(f"Created output directory: {base_output_dir}")
         
         # Step 1: Download the homepage to detect WordPress and get initial info
         self.show_info("Analyzing website structure...")
@@ -616,19 +981,99 @@ WordPress site: {'Yes' if self.is_wordpress else 'No'}
         
         if found_sitemaps:
             self.show_success(f"Found {len(found_sitemaps)} sitemap(s)")
-            for sitemap_url in found_sitemaps:
-                self.show_info(f"Parsing sitemap: {sitemap_url}")
-                sitemap_urls = self.parse_sitemap(sitemap_url)
-                self.sitemap_urls.update(sitemap_urls)
+            
+            # Prioritize sitemap indexes to avoid duplicate processing
+            sitemap_indexes = [url for url in found_sitemaps if 'index' in url.lower()]
+            other_sitemaps = [url for url in found_sitemaps if 'index' not in url.lower()]
+            
+            # Process sitemap indexes first (they will recursively process individual sitemaps)
+            if sitemap_indexes:
+                for sitemap_url in sitemap_indexes:
+                    self.show_info(f"Parsing sitemap: {sitemap_url}")
+                    sitemap_urls = self.parse_sitemap(sitemap_url)
+                    self.sitemap_urls.update(sitemap_urls)
+            else:
+                # Only process individual sitemaps if no sitemap index was found
+                for sitemap_url in other_sitemaps:
+                    self.show_info(f"Parsing sitemap: {sitemap_url}")
+                    sitemap_urls = self.parse_sitemap(sitemap_url)
+                    self.sitemap_urls.update(sitemap_urls)
                 
             if self.sitemap_urls:
                 self.show_success(f"Extracted {len(self.sitemap_urls)} URLs from sitemaps")
                 # Add sitemap URLs to the crawling queue (but avoid duplicates)
+                # Convert to set for efficient deduplication, then back to list
+                url_set = set(urls_to_visit)
                 for url in self.sitemap_urls:
-                    if url not in urls_to_visit:
-                        urls_to_visit.append(url)
+                    url_set.add(url)
+                urls_to_visit = list(url_set)
         else:
             self.show_info("No sitemaps found, will rely on link crawling")
+        
+        # Present user with options regardless of URL count
+        total_urls_found = len(urls_to_visit)
+        
+        # Show what was found
+        if total_urls_found > self.max_pages:
+            self.show_info(f"Found {total_urls_found} URLs to download (exceeds system limit of {self.max_pages})")
+        else:
+            self.show_info(f"Found {total_urls_found} URLs to download")
+        
+        # Always present user with options
+        self.console.print("\n[bold]What would you like to do?[/bold]")
+        self.console.print("   [cyan]1.[/cyan] Download website")
+        self.console.print("   [cyan]2.[/cyan] Export sitemap URLs to CSV (estimated structure)")
+        self.console.print("   [cyan]3.[/cyan] Export sitemap URLs to CSV & start downloading")
+        self.console.print("   [cyan]4.[/cyan] Cancel")
+        
+        choice = self.console.input("\n[cyan]🎯 Your choice (1-4):[/cyan] ").strip()
+        
+        # Handle user choice
+        csv_exported = False
+        csv_path = None
+        
+        if choice == "2":
+            # Generate CSV only (sitemap-based URLs)
+            csv_path = self.export_urls_to_csv(urls_to_visit, base_domain)
+            self.show_success(f"Sitemap-based URLs exported to: {csv_path}")
+            self.console.print("\n[yellow]⚠️  Note: This CSV contains URLs from sitemaps only (estimated structure).[/yellow]")
+            self.console.print("[cyan]To get the complete URL structure, download the website first, then use the export option.[/cyan]")
+            self.console.print("\n[dim]You can edit this CSV file and use 'Download from CSV' option in the main menu.[/dim]")
+            self.pause_for_user()
+            return {'cancelled': True, 'csv_exported': csv_path}
+            
+        elif choice == "3":
+            # Generate CSV (sitemap-based) and download
+            csv_path = self.export_urls_to_csv(urls_to_visit, base_domain)
+            self.show_success(f"Sitemap-based URLs exported to: {csv_path}")
+            self.console.print("[yellow]⚠️  Note: This CSV contains estimated URLs from sitemaps.[/yellow]")
+            csv_exported = True
+            # Continue to download
+            
+        elif choice == "4":
+            self.show_info("Download cancelled by user")
+            return {'cancelled': True}
+            
+        elif choice != "1":
+            self.show_error("Invalid choice. Cancelling download.")
+            return {'cancelled': True}
+        
+        # If we're downloading, check limits and adjust if necessary
+        if total_urls_found > self.max_pages:
+            urls_to_visit = urls_to_visit[:self.max_pages]
+            self.show_info(f"Limited download to first {len(urls_to_visit)} pages due to system limit")
+        
+        # Final confirmation and countdown for all download options (1 and 3)
+        self.console.print(f"\n[bold green]Ready to download {len(urls_to_visit)} pages[/bold green]")
+        if csv_exported:
+            self.console.print(f"[dim]CSV file saved to: {csv_path}[/dim]")
+        self.console.print("[dim]Starting download in:[/dim]")
+        
+        for i in range(5, 0, -1):
+            self.console.print(f"[yellow]{i}...[/yellow]", end=" ")
+            time.sleep(1)
+        
+        self.console.print("\n[bold green]Starting download![/bold green]\n")
         
         with Progress() as progress:
             task = progress.add_task("[cyan]Downloading pages...", total=None)
@@ -692,15 +1137,19 @@ WordPress site: {'Yes' if self.is_wordpress else 'No'}
             'sitemap_urls_found': len(self.sitemap_urls),
             'is_wordpress': self.is_wordpress,
             'wordpress_info': self.wordpress_info,
-            'static_output_dir': str(Path(self.static_output_dir) / sanitize_filename(base_domain)),
-            'markdown_output_dir': str(Path(self.markdown_output_dir) / sanitize_filename(base_domain)),
+            'base_output_dir': self.base_output_dir,
+            'static_output_dir': self.static_output_dir,
+            'markdown_output_dir': self.markdown_output_dir,
             'downloaded_files': self.downloaded_files
         }
         
-        # Save report
-        report_path = Path(f"download_report_{sanitize_filename(base_domain)}.json")
+        # Save report in the session directory
+        report_path = Path(self.base_output_dir) / "download_report.json"
         with open(report_path, 'w', encoding='utf-8') as f:
             json.dump(report, f, indent=2, ensure_ascii=False)
+            
+        # Also save comprehensive summary for marketers/data scientists
+        self.generate_comprehensive_summary(report)
             
         return report
         
@@ -737,15 +1186,137 @@ WordPress site: {'Yes' if self.is_wordpress else 'No'}
         else:
             table.add_row("⚡ WordPress Site", "No")
         
-        table.add_row("📁 Static Output", report['static_output_dir'])
-        table.add_row("📝 Markdown Output", report['markdown_output_dir'])
+        table.add_row("📁 Output Directory", report['base_output_dir'])
+        table.add_row("📄 Static HTML", report['static_output_dir'])
+        table.add_row("📝 Markdown", report['markdown_output_dir'])
         
         self.console.print(table)
         self.console.print()
         
         if report['failed_urls'] > 0:
-            self.show_error(f"Some pages failed to download. Check website_downloader.log for details.")
+            log_file = Path(report['base_output_dir']) / "website_downloader.log"
+            self.show_error(f"Some pages failed to download. Check {log_file} for details.")
         else:
             self.show_success("All pages downloaded successfully!")
+        
+        # Offer to export complete URL structure
+        if report.get('downloaded_files'):
+            self.console.print("\n[bold]Additional Options:[/bold]")
+            export_choice = self.console.input(
+                "[cyan]🎯 Export complete URL structure to CSV? (y/n):[/cyan] "
+            ).strip().lower()
+            
+            if export_choice in ['y', 'yes', '']:
+                csv_path = self.export_complete_url_structure(
+                    report['base_domain'], 
+                    report['downloaded_files']
+                )
+                self.show_success(f"Complete URL structure exported to: {csv_path}")
+                self.console.print("[cyan]This CSV contains all URLs that were actually discovered and downloaded.[/cyan]")
             
         self.pause_for_user()
+        
+    def crawl_from_csv(self, csv_path: str) -> Dict:
+        """Download pages from a CSV file"""
+        self.show_header("📄 CSV Download", f"Loading URLs from: {csv_path}")
+        
+        # Load URLs from CSV
+        urls_to_visit = self.load_urls_from_csv(csv_path)
+        if not urls_to_visit:
+            return {'error': 'No valid URLs found in CSV file'}
+        
+        # Get domain from first URL
+        start_url = urls_to_visit[0]
+        base_domain = urlparse(start_url).netloc
+        
+        # Initialize tracking
+        self.visited_urls.clear()
+        self.failed_urls.clear()
+        self.downloaded_files.clear()
+        self.sitemap_urls.clear()
+        self.is_wordpress = False
+        self.wordpress_info = {}
+        
+        # Create timestamped output directories for this session
+        base_output_dir, static_output_dir, markdown_output_dir = self.create_output_directories(base_domain)
+        self.show_success(f"Created output directory: {base_output_dir}")
+        
+        # Final confirmation before download
+        self.console.print(f"\n[bold green]Ready to download {len(urls_to_visit)} pages from CSV[/bold green]")
+        self.console.print("[dim]Starting download in:[/dim]")
+        for i in range(5, 0, -1):
+            self.console.print(f"[yellow]{i}...[/yellow]", end=" ")
+            time.sleep(1)
+        
+        self.console.print("\n[bold green]Starting download![/bold green]\n")
+        
+        with Progress() as progress:
+            task = progress.add_task("[cyan]Downloading pages...", total=len(urls_to_visit))
+            
+            for current_url in urls_to_visit:
+                if current_url in self.visited_urls:
+                    continue
+                    
+                self.visited_urls.add(current_url)
+                progress.update(task, description=f"[cyan]Downloading: {current_url[:60]}...")
+                
+                # Download page
+                result = self.download_page(current_url)
+                if not result:
+                    continue
+                    
+                content, content_type = result
+                
+                # Save static file
+                static_path = self.save_static_file(current_url, content, base_domain)
+                
+                # Save markdown file
+                markdown_path = self.save_markdown_file(current_url, content, base_domain)
+                
+                # Track downloaded file
+                self.downloaded_files.append({
+                    'url': current_url,
+                    'static_path': static_path,
+                    'markdown_path': markdown_path,
+                    'size': len(content)
+                })
+                
+                # Update progress
+                progress.update(task, advance=1)
+                
+                # Respect rate limiting
+                time.sleep(self.request_delay)
+                
+        # Generate sitemap.md files
+        all_downloaded_urls = [file_info['url'] for file_info in self.downloaded_files]
+        if all_downloaded_urls:
+            self.show_info("Generating sitemap files...")
+            static_sitemap_path, markdown_sitemap_path = self.generate_sitemap_md(base_domain, all_downloaded_urls)
+            self.show_success("Sitemap files generated successfully")
+        
+        # Generate summary report
+        report = {
+            'start_url': start_url,
+            'base_domain': base_domain,
+            'total_pages': len(self.visited_urls),
+            'successful_downloads': len(self.downloaded_files),
+            'failed_urls': len(self.failed_urls),
+            'sitemap_urls_found': 0,  # N/A for CSV downloads
+            'is_wordpress': self.is_wordpress,
+            'wordpress_info': self.wordpress_info,
+            'base_output_dir': self.base_output_dir,
+            'static_output_dir': self.static_output_dir,
+            'markdown_output_dir': self.markdown_output_dir,
+            'downloaded_files': self.downloaded_files,
+            'csv_source': csv_path
+        }
+        
+        # Save report in the session directory
+        report_path = Path(self.base_output_dir) / "download_report.json"
+        with open(report_path, 'w', encoding='utf-8') as f:
+            json.dump(report, f, indent=2, ensure_ascii=False)
+            
+        # Also save comprehensive summary for marketers/data scientists
+        self.generate_comprehensive_summary(report)
+            
+        return report

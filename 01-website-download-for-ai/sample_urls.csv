@@ -1,0 +1,6 @@
+Number,URL,Queue
+1,https://example.com,yes
+2,https://example.com/about,yes
+3,https://example.com/contact,no
+4,https://example.com/products,yes
+5,https://example.com/blog,no

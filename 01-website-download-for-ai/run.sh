@@ -134,9 +134,8 @@ USER_AGENT=Mozilla/5.0 (compatible; WebsiteDownloader/1.0)
 REQUEST_DELAY=1
 MAX_RETRIES=3
 TIMEOUT=30
-MAX_PAGES=1000
-STATIC_OUTPUT_DIR=static_sites
-MARKDOWN_OUTPUT_DIR=markdown_output
+MAX_PAGES=50
+MAX_FILE_SIZE=5MB
 EOF
             print_success "Default .env file created"
         fi
@@ -149,17 +148,10 @@ EOF
 create_directories() {
     print_status "Creating output directories..."
     
-    # Read from .env file if it exists
-    if [ -f ".env" ]; then
-        STATIC_DIR=$(grep "STATIC_OUTPUT_DIR=" .env | cut -d'=' -f2 | tr -d '"')
-        MARKDOWN_DIR=$(grep "MARKDOWN_OUTPUT_DIR=" .env | cut -d'=' -f2 | tr -d '"')
-    else
-        STATIC_DIR="static_sites"
-        MARKDOWN_DIR="markdown_output"
-    fi
-    
-    mkdir -p "$STATIC_DIR" "$MARKDOWN_DIR" logs
-    print_success "Output directories created: $STATIC_DIR, $MARKDOWN_DIR, logs"
+    # Only create the main output directory and logs
+    # Individual session directories are created by the application as needed
+    mkdir -p logs output
+    print_success "Output directories created: logs, output"
 }
 
 # Function to run the application
@@ -184,7 +176,7 @@ show_help() {
     echo "Options:"
     echo "  -h, --help     Show this help message"
     echo "  -s, --setup    Setup environment only (don't run)"
-    echo "  -c, --clean    Clean ALL data for GitHub deployment (removes user data, logs, .env, etc.)"
+    echo "  -c, --clean    Clean ALL data for GitHub deployment (removes user data, logs, .env, output/, CSV files, etc.)"
     echo "  -r, --run      Run application (default)"
     echo ""
     echo "Examples:"
@@ -217,6 +209,12 @@ clean_install() {
         print_success "Download report files removed"
     fi
     
+    # Remove CSV export files
+    rm -f urls_to_download_*.csv
+    if ls urls_to_download_*.csv 1> /dev/null 2>&1; then
+        print_success "CSV export files removed"
+    fi
+    
     # Remove log files and directories
     rm -f *.log
     if [ -d "logs" ]; then
@@ -224,15 +222,21 @@ clean_install() {
         print_success "Log files cleaned"
     fi
     
-    # Remove downloaded content directories
+    # Remove downloaded content directories (legacy directories)
     if [ -d "static_sites" ]; then
-        rm -rf static_sites/*
-        print_success "Static sites directory cleaned"
+        rm -rf static_sites
+        print_success "Legacy static_sites directory removed"
     fi
     
     if [ -d "markdown_output" ]; then
-        rm -rf markdown_output/*
-        print_success "Markdown output directory cleaned"
+        rm -rf markdown_output
+        print_success "Legacy markdown_output directory removed"
+    fi
+    
+    # Remove new timestamped output directory
+    if [ -d "output" ]; then
+        rm -rf output/*
+        print_success "Output directory cleaned"
     fi
     
     # Remove Python cache files
@@ -325,7 +329,8 @@ main() {
 }
 
 # Trap to deactivate virtual environment on exit
-trap 'if [ -n "$VIRTUAL_ENV" ]; then deactivate; fi' EXIT
+# Note: Check if we're in conda environment first to avoid deprecation warning
+trap 'if [ -n "$VIRTUAL_ENV" ] && [ -z "$CONDA_DEFAULT_ENV" ]; then deactivate; fi' EXIT
 
 # Run main function with all arguments
 main "$@"

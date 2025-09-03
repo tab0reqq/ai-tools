@@ -59,19 +59,30 @@ class WebsiteDownloaderApp:
         
         welcome_text = """[bold cyan]🕷️  Website Downloader[/bold cyan]
         
-[white]Download entire websites for offline browsing and AI analysis[/white]
+[white]Download entire websites with smart controls and comprehensive analysis[/white]
 
-[bold]Features:[/bold]
+[bold]Core Features:[/bold]
+• 🌐 Complete website downloads (same domain only)
+• 🗺️ Intelligent sitemap detection and parsing
 • 📁 Interactive file browser for easy navigation
-• 🌐 Download complete websites (same domain only)
-• 📄 Generate static HTML files for browsing
-• 📝 Create AI-friendly Markdown files
 • 🎨 Beautiful terminal interface with progress tracking
-• ⚙️  Configurable settings via environment variables
+
+[bold]Smart Controls:[/bold]
+• 🚦 System limits with user options for large sites
+• 📋 CSV export/import for selective downloading
+• ⏱️ User confirmation with cancellation options
+• ⚙️  Configurable settings via .env variables
+
+[bold]Advanced Analysis:[/bold]
+• 📊 Technology stack detection (analytics, frameworks, CDNs)
+• 📈 Comprehensive reports for marketers & data scientists
+• ⚡ WordPress detection with theme/plugin analysis
+• 📄 Timestamped session directories for organization
 
 [bold]Output Formats:[/bold]
 1. [cyan]Static HTML[/cyan] - Perfect for offline browsing
 2. [cyan]Markdown Files[/cyan] - Optimized for AI parsing and analysis
+3. [cyan]Analysis Reports[/cyan] - JSON & Markdown summaries
 
 [bold]Support & Connect:[/bold]
 ☕ Support this project: [link=https://buycoffee.to/ai-tools]buycoffee.to/ai-tools[/link]
@@ -139,11 +150,12 @@ class WebsiteDownloaderApp:
 [bold]What would you like to do?[/bold]
 
 [cyan]1.[/cyan] Download a website
-[cyan]2.[/cyan] Browse downloaded files
-[cyan]3.[/cyan] View application settings
-[cyan]4.[/cyan] Exit application
+[cyan]2.[/cyan] Download from CSV file
+[cyan]3.[/cyan] Browse downloaded files
+[cyan]4.[/cyan] View application settings
+[cyan]5.[/cyan] Exit application
 
-[dim]Choose an option (1-4):[/dim]"""
+[dim]Choose an option (1-5):[/dim]"""
 
         panel = Panel(
             menu_text,
@@ -205,9 +217,8 @@ class WebsiteDownloaderApp:
         # Let user choose starting directory
         start_options = [
             ("1", "Current directory", "."),
-            ("2", "Static HTML files", self.downloader.static_output_dir),
-            ("3", "Markdown files", self.downloader.markdown_output_dir),
-            ("4", "Custom path", None)
+            ("2", "Output folder", "output"),
+            ("3", "Custom path", None)
         ]
         
         self.console.print("\n[bold]Starting directory options:[/bold]")
@@ -222,11 +233,9 @@ class WebsiteDownloaderApp:
         choice = self.console.input("\n[cyan]🎯 Select starting directory (1-4):[/cyan] ").strip()
         
         start_path = "."
-        if choice == "2" and Path(self.downloader.static_output_dir).exists():
-            start_path = self.downloader.static_output_dir
-        elif choice == "3" and Path(self.downloader.markdown_output_dir).exists():
-            start_path = self.downloader.markdown_output_dir
-        elif choice == "4":
+        if choice == "2" and Path("output").exists():
+            start_path = "output"
+        elif choice == "3":
             custom_path = self.console.input("[cyan]Enter custom path:[/cyan] ").strip()
             if custom_path and Path(custom_path).exists():
                 start_path = custom_path
@@ -299,11 +308,71 @@ class WebsiteDownloaderApp:
         except Exception as e:
             self.console.print(f"[red]❌ Error reading file info: {e}[/red]")
             
+    def download_from_csv(self):
+        """Download pages from a CSV file using file browser"""
+        self.clear_screen()
+        
+        self.console.print(Panel(
+            "[bold cyan]📄 Download from CSV File[/bold cyan]\n\n"
+            "[white]Select a CSV file containing URLs to download.[/white]\n"
+            "[dim]The CSV should have columns: Number, URL, Queue (yes/no)[/dim]",
+            box=box.ROUNDED,
+            style="cyan"
+        ))
+        
+        # Use file browser to select CSV file
+        selected_file = self.file_browser.browse_files(".")
+        
+        if not selected_file:
+            self.console.print("[yellow]⚠️  No file selected[/yellow]")
+            self.console.input("[dim]Press Enter to continue...[/dim]")
+            return
+            
+        # Validate it's a CSV file
+        if not selected_file.lower().endswith('.csv'):
+            self.console.print("[red]❌ Selected file is not a CSV file![/red]")
+            self.console.input("[dim]Press Enter to continue...[/dim]")
+            return
+            
+        try:
+            # Execute CSV download
+            self.console.print(f"\n[green]✅ Selected CSV file:[/green] {selected_file}")
+            report = self.downloader.crawl_from_csv(selected_file)
+            
+            if 'error' in report:
+                self.console.print(f"[red]❌ Error: {report['error']}[/red]")
+            else:
+                # Show summary
+                self.downloader.show_download_summary(report)
+                
+                # Ask if user wants to browse the downloaded files
+                browse = self.console.input(
+                    "\n[cyan]🎯 Would you like to browse the downloaded files? (y/n):[/cyan] "
+                ).strip().lower()
+                
+                if browse in ['y', 'yes', '']:
+                    self.browse_downloaded_files()
+                    
+        except KeyboardInterrupt:
+            self.console.print("\n[yellow]⚠️  Download cancelled by user[/yellow]")
+            self.console.input("[dim]Press Enter to continue...[/dim]")
+        except Exception as e:
+            self.console.print(f"\n[red]❌ Download failed: {e}[/red]")
+            self.console.input("[dim]Press Enter to continue...[/dim]")
+            
     def run_download(self, url: str):
         """Execute the website download process"""
         try:
             # Start download
             report = self.downloader.crawl_website(url)
+            
+            # Handle cancelled downloads
+            if report.get('cancelled'):
+                if report.get('csv_exported'):
+                    self.console.print(f"\n[cyan]📄 Sitemap-based CSV exported: {report['csv_exported']}[/cyan]")
+                    self.console.print("[yellow]⚠️  Note: This contains estimated URLs from sitemaps only.[/yellow]")
+                    self.console.print("[dim]You can edit this CSV and use 'Download from CSV' option.[/dim]")
+                return
             
             # Show summary
             self.downloader.show_download_summary(report)
@@ -342,23 +411,24 @@ class WebsiteDownloaderApp:
                 url = self.get_website_url()
                 self.run_download(url)
             elif choice == "2":
-                self.browse_downloaded_files()
+                self.download_from_csv()
             elif choice == "3":
+                self.browse_downloaded_files()
+            elif choice == "4":
                 self.show_settings()
-            elif choice in ["4", "q", "quit", "exit"]:
+            elif choice in ["5", "q", "quit", "exit"]:
                 self.clear_screen()
                 self.console.print(Panel(
                     "[bold cyan]👋 Thank you for using Website Downloader![/bold cyan]\n\n"
                     "[white]Your downloaded content is saved in:[/white]\n"
-                    f"• [cyan]Static HTML:[/cyan] {self.downloader.static_output_dir}/\n"
-                    f"• [cyan]Markdown:[/cyan] {self.downloader.markdown_output_dir}/\n\n"
+                                    f"• [cyan]Downloads:[/cyan] output/\n\n"
                     "[dim]Have a great day![/dim]",
                     box=box.ROUNDED,
                     style="green"
                 ))
                 break
             else:
-                self.console.print("[red]❌ Invalid choice. Please select 1-4.[/red]")
+                self.console.print("[red]❌ Invalid choice. Please select 1-5.[/red]")
                 self.console.input("[dim]Press Enter to continue...[/dim]")
 
 def main():
