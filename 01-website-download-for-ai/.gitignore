@@ -65,3 +65,8 @@ markdown_output/
 *.tmp
 *.temp
 temp/
+
+#Cursor
+.cursorrules
+.code-workspace
+code-workspace
